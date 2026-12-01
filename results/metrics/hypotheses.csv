@@ -1,0 +1,17 @@
+hypothesis,test,metric,direction,margin,mean_diff,ci_low,ci_high,effect_size_d,seeds,verdict,cells,note
+H1,v2: jump share − GP,jump_share,>,0.1,0.3956,0.3657,0.4256,9.4481,10,supported,clean,
+H1,v2: jump share − SVM,jump_share,>,0.1,0.3734,0.3478,0.399,10.4337,10,supported,clean,SVM read second: its probabilities and decisions disagree at small n
+H1,v2: axis alignment − trees,axis_alignment,<,0.03,-0.1727,-0.175,-0.1705,-55.095,10,supported,clean,
+H1,3.5: jump share − GP,jump_share,>,0.1,0.5068,0.4815,0.5321,14.3243,10,supported,clean,
+H1,3.5: jump share − SVM,jump_share,>,0.1,0.4845,0.4587,0.5104,13.4213,10,supported,clean,SVM read second: its probabilities and decisions disagree at small n
+H1,3.5: axis alignment − trees,axis_alignment,<,0.03,-0.1739,-0.1755,-0.1722,-77.0105,10,supported,clean,
+H2,v2: accuracy − best classic (mlp),accuracy,<,0.02,0.1385,0.1044,0.1726,2.9036,10,refuted,"spirals_tight, checker_fine; n=200",
+H2,3.5: accuracy − best classic (mlp),accuracy,<,0.02,0.129,0.0737,0.1843,1.6675,10,refuted,"spirals_tight, checker_fine; n=200",
+H3,v2: far-field − trees,far_field_confidence,<,0.05,-0.2126,-0.223,-0.2022,-14.668,10,supported,"n in {10, 30}",
+H3,v2: far-field − GP,far_field_confidence,>,0.05,0.1349,0.1254,0.1443,10.2014,10,supported,"n in {10, 30}",
+H3,3.5: far-field − trees,far_field_confidence,<,0.05,-0.2534,-0.2616,-0.2453,-22.1478,10,supported,"n in {10, 30}",
+H3,3.5: far-field − GP,far_field_confidence,>,0.05,0.094,0.0865,0.1016,8.8969,10,supported,"n in {10, 30}",
+H5,3.5 − v2: jump share,jump_share,>,0.1,0.1112,0.0752,0.1471,2.213,10,inconclusive,clean,
+H5,3.5 − v2: axis alignment,axis_alignment,>,0.03,-0.0011,-0.0039,0.0016,-0.2958,10,null,clean,
+H5,3.5 − v2: rotation drop,accuracy,>,0.02,0.0004,-0.0091,0.01,0.0328,10,null,accuracy(clean) − accuracy(rot45),
+H6,3.5 − v2: stripes accuracy,accuracy,>,0.02,-0.0027,-0.0083,0.0028,-0.354,10,null,"stripes; n in {60, 200}",
