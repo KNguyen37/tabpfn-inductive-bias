@@ -16,7 +16,9 @@ ramp and a sharp edge at the same angle get the same score (1.000 at 0°, 0.707 
 
 Evidence: `results/metric_sanity/`, `tests/test_metrics.py`.
 
-**Open until Nov 10:** the jump-share threshold τ.
+**Closed Nov 30 (freeze):** τ = 0.05 per grid cell at 200×200, unchanged. Results are also reported at τ = 0.02 and 0.1.
+The per-standardized-unit restatement was not adopted; cell size differs by dataset, so jump share is compared
+within a dataset across models, never across datasets. Earlier notes on τ:
 - Classic-model scores depend on τ. Random forest scores 0.94 at τ=0.01 and 0.36 at τ=0.1, because averaging 300 trees yields many small jumps.
 - τ=0.05 is the draft value, chosen on classic models only. Averaged over four datasets, logistic regression, SVM and GP are at or below 0.12, and MLP, random forest, gradient boosting and k-NN are at or above 0.61. The averages hide some spread: SVM reaches 0.42 on circles.
 - Report results at several τ values, not just one.
@@ -35,7 +37,7 @@ Fallback: the 2-dataset case study. "Rule-like" becomes "tree-favoring", which i
 
 **Screen result and proposed datasets (Nov 3, Nhan; proposed, awaiting Kiet's confirmation; Issue #5).**
 Classic models only; TabPFN has not seen any of these datasets. `CANDIDATES` in `src/tabbias/realdata.py` lists 35
-OpenML datasets; 33 were screened at n=100 and n=500 over 10 seeds (4,200 fits, 0 failures), and ionosphere and sonar
+OpenML datasets; 33 were screened over 10 seeds (27 at both n=100 and n=500, 6 at n=100 only; 4,200 fits, 0 failures), and ionosphere and sonar
 were too small for either size. 8 more were checked and excluded with a reason. Every candidate, including skipped and
 excluded ones, is in `results/metrics/real_screen.csv`; per-fit results are in `results/metrics/real_screen_runs.csv`.
 Δ is mean accuracy of RF and GBDT minus that of SVM, MLP and GP, with a 95% t-interval over seeds. Dataset names below
@@ -89,6 +91,34 @@ A static page cannot run TabPFN, so the proposal's "add context points" becomes 
 - **Default ensemble size is not fixed:** `n_estimators="auto"` comes from the checkpoint and can rise with feature count. Record the resolved count per run before the sweep, and settle whether defaults are comparable across versions and in the noise-column test (Issue #8).
 - **License:** the 3.5 license permits non-commercial use, including academic research, and says outputs may be used only for non-commercial purposes. It does not explicitly address publishing outputs. It prohibits offering the model as a hosted service, so the interface shows precomputed grids only. It also bars using outputs to train a competing model. This is our reading, not legal advice. Label published 3.5 grids as non-commercial.
 - **Disclosure for the freeze:** the smoke report exposed jump share and axis alignment for one TabPFN surface per version and size, on one dataset and seed. Those values must not be used to choose τ or margins, and are not evidence about any hypothesis.
+
+## Freeze (Nov 30, 2026; Issue #2)
+Set before anyone read TabPFN's synthetic or real-data results, using classic results only. It is 20 days later
+than planned. Nhan has left the project, so Kiet approved it alone; this replaces the two-teammate rule from here on.
+The only TabPFN values seen before this freeze are the smoke-test ones disclosed in section 6.
+
+**Margins.** Classic seed spread of per-seed paired differences (averaged over datasets and n) is 0.001–0.022 for
+these metrics, while model families differ by 0.05–0.65, so the margins sit well above noise and well below
+family gaps. Hypothesis tests are in `PROJECT.md`.
+
+| Metric | Margin | Classic reference |
+|---|---|---|
+| Jump share | 0.10 | GP vs. SVM differ by 0.02; MLP vs. SVM by 0.63 |
+| Axis alignment | 0.03 | smooth models ≈ 0.79, RF 0.95, GBDT 0.99 |
+| Far-field confidence | 0.05 | GP vs. SVM differ by 0.11 |
+| Accuracy | 0.02 | per-seed SD of model differences 0.007–0.022 |
+
+**Metric handling.**
+- Undefined values (flat surfaces: 248 runs for axis alignment, 15 for jump share in the classic sweep) are dropped
+  pairwise, and their count is reported per model.
+- SVM's shape metrics use its Platt probabilities. At small n these disagree often with its own decision rule, so
+  H1 is read against GP first and SVM second, and the disagreement is reported.
+- Transition width is secondary and summarized by the median; GP plateaus inflate its mean.
+- TabPFN uses each version's default ensemble (`n_estimators="auto"`), recorded per run from seed 1 on.
+  Seed 0 ran before recording was added; its runs are kept.
+- Ensemble-size ablation and noise-column test are cut (cut order items 1-2). Real data uses all features, n=100
+  and 500, and resemblance D; rotation and 2D views of real data are cut.
+- Cross-dataset statements remain descriptive.
 
 ## Other decisions
 - **Compute:** TabPFN runs on Kiet's Colab GPU, recording the GPU type. Classic models and analysis run locally.
