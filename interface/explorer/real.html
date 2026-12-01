@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Real Datasets</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="band hero real"><div class="wrap">
+  <nav><b>TabPFN inductive bias</b><div><a href="index.html">Overview</a><a href="synthetic.html">Synthetic</a><a href="real.html" aria-current="page">Real data</a><a href="../index.html">Boundary explorer</a></div></nav>
+  <div class="herogrid">
+    <div>
+      <h1>On real tables, TabPFN 3.5 is the most accurate model on average</h1>
+      <p class="lede">We screened 33 OpenML datasets to find which favour trees and which favour smooth models, then studied 8 of them with all nine models over 10 seeds.</p>
+    </div>
+    <div class="stats" id="stats"></div>
+  </div>
+</div></header>
+
+<section class="band"><div class="wrap">
+  <h2>The screen: which datasets favour trees, which favour smooth models</h2>
+  <p>Δ is mean accuracy of trees (RF, GBDT) minus smooth models (SVM, MLP, GP), with its 95% CI over 10 seeds. Roles came from this screen alone, before TabPFN was compared. Hover for detail; click a <b>bold</b> dataset to study it below.</p>
+  <div class="controls" style="border:0;margin:0">
+    <div class="ctl">Training size<div class="chips" id="cSn"></div></div>
+    <div class="ctl">Origin<div class="chips" id="cOr"></div></div>
+  </div>
+  <div class="legend"><span><span class="sw" style="background:var(--rf)"></span>favours trees (CI above 0)</span><span><span class="sw" style="background:var(--gp)"></span>favours smooth models (CI below 0)</span><span><span class="sw" style="background:var(--soft)"></span>no clear side</span><span><b>Bold</b> = studied with TabPFN</span></div>
+  <div class="chart" id="chScreen"></div>
+  <p class="note" id="screenNote"></p>
+  <details style="margin-top:14px"><summary style="cursor:pointer;font-weight:600">10 candidates left out, and why</summary><div class="scroll"><table class="stack" style="margin-top:10px"><thead><tr><th>Dataset</th><th>Reason</th></tr></thead><tbody id="excl"></tbody></table></div></details>
+</div></section>
+
+<section class="band alt" id="study"><div class="wrap">
+  <h2 id="stTitle">Studied dataset</h2>
+  <p class="note" id="stMeta"></p>
+  <div class="controls">
+    <div class="ctl">Dataset<div class="chips" id="cDs"></div></div>
+    <div class="ctl">Training size<div class="chips" id="cN"></div></div>
+    <div class="ctl">Measure<div class="chips" id="cMet"></div></div>
+  </div>
+  <div class="wide">
+    <div>
+      <h3>All nine models, every seed</h3>
+      <div class="chart" id="chAcc"></div>
+      <p class="note">Small dots are the 10 seeds; the large dot is their mean. Sorted best first.</p>
+    </div>
+    <div>
+      <h3>What this shows</h3>
+      <ul class="finds" id="finds"></ul>
+    </div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Prediction by prediction: TabPFN against one other model</h2>
+  <p>The same 300 test rows (seed 0). Each dot is one row: TabPFN's P(class 1) across, the other model's up. Rows on the diagonal are where they agree; colour is the true class.</p>
+  <div class="controls" style="border:0;margin:0">
+    <div class="ctl">TabPFN<div class="chips" id="cTv"></div></div>
+    <div class="ctl"><label for="selO">Compared with</label><select id="selO"></select></div>
+  </div>
+  <div class="wide">
+    <div class="chart" id="chSc"></div>
+    <div>
+      <div class="stats" id="scStats" style="color:var(--ink)"></div>
+      <h3 style="margin-top:22px">Distance from TabPFN to each model</h3>
+      <p class="note">Mean |p<sub>TabPFN</sub> − p<sub>model</sub>| on these 300 rows. Shorter means more alike. Click a bar to compare.</p>
+      <div class="chart" id="chDist"></div>
+    </div>
+  </div>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+  <h2>Does TabPFN side with the family each dataset favours?</h2>
+  <p id="resSum" style="font-weight:600"></p>
+  <p>H4, descriptive, over all 10 seeds. D<sub>tree</sub> − D<sub>smooth</sub> above zero means TabPFN's predictions sit closer to smooth models than to trees. The label gives the side the screen assigned. Click a row to study that dataset.</p>
+  <div class="legend"><span><span class="sw" style="background:var(--tabpfn_v2)"></span>TabPFN v2</span><span><span class="sw" style="background:var(--tabpfn_v35)"></span>TabPFN 3.5</span></div>
+  <div class="chart" id="chRes"></div>
+</div></section>
+
+<footer class="band" style="padding-block:22px"><div class="wrap"><p class="note" style="max-width:none">Committed files only: results/metrics/real_screen.csv, real_classic_runs.csv, real_tabpfn_runs.csv, real_*_preds.csv.gz (seed 0) and resemblance.csv. Kiet Nguyen and Nhan Doan, NYU DS-GA 3001, fall 2026.</p></div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="common.js"></script>
+<script>
+{
+const {ORDER,LABEL,FAMILY,$,esc,fmt,mc,resolve,showTip,hideTip,svgIn,axisStyle,chips,onTheme,onResize}=TB;
+const CLASSIC=ORDER.filter(m=>!m.startsWith("tabpfn"));
+const st={sn:100,origin:"all",ds:"eeg_eye_state",n:500,met:"acc",tv:"tabpfn_v35",other:"rf"};
+let R,syncs=[];
+const nice=d=>d.replace(/_/g," ");
+const side=r=>r.delta_accuracy_ci_low>0?"tree":r.delta_accuracy_ci_high<0?"smooth":"neither";
+const sideC={tree:"var(--rf)",smooth:"var(--gp)",neither:"var(--soft)"};
+
+function screen(){
+  const rows=R.screen.filter(r=>r.status==="screened"&&r.n===st.sn&&(st.origin==="all"||r.origin===st.origin)).sort((a,b)=>b.delta_accuracy-a.delta_accuracy);
+  const el=$("chScreen"),W=el.clientWidth,rh=W<560?20:22,lw=W<560?118:178,H=rows.length*rh+34,[svg]=svgIn(el,H);
+  const ext=d3.extent(rows.flatMap(r=>[r.delta_accuracy_ci_low,r.delta_accuracy_ci_high])),x=d3.scaleLinear([Math.min(-.05,ext[0]||0),Math.max(.05,ext[1]||0)],[lw,W-12]).nice();
+  svg.append("g").attr("transform",`translate(0,${H-24})`).call(d3.axisBottom(x).ticks(W<560?4:8).tickFormat(d3.format("+.2f")).tickSize(-(H-24))).call(axisStyle);
+  svg.append("line").attr("x1",x(0)).attr("x2",x(0)).attr("y1",0).attr("y2",H-24).attr("stroke","var(--ink)");
+  svg.append("text").attr("x",x(0)+6).attr("y",H-30).attr("class","soft lab").text("trees better →");
+  svg.append("text").attr("x",x(0)-6).attr("y",H-30).attr("text-anchor","end").attr("class","soft lab").text("← smooth better");
+  rows.forEach((r,i)=>{const y=i*rh+10,s=side(r),studied=R.studied.includes(r.dataset),g=svg.append("g").style("cursor",studied?"pointer":"default");
+    g.append("rect").attr("x",0).attr("y",y-rh/2).attr("width",W).attr("height",rh).attr("fill","transparent");
+    g.append("text").attr("y",y+4).style("font-weight",studied?700:400).style("font-size",W<560?"12px":"13px").text((studied?"● ":"")+nice(r.dataset));
+    g.append("line").attr("x1",x(r.delta_accuracy_ci_low)).attr("x2",x(r.delta_accuracy_ci_high)).attr("y1",y).attr("y2",y).attr("stroke",sideC[s]).attr("stroke-width",3).attr("stroke-linecap","round");
+    g.append("circle").attr("cx",x(r.delta_accuracy)).attr("cy",y).attr("r",studied?6.5:5).attr("fill",sideC[s]).attr("stroke",studied?"var(--ink)":"var(--bg)").attr("stroke-width",studied?2:1.5);
+    const accs=CLASSIC.map(m=>[m,r["accuracy_"+m]]).filter(d=>d[1]!=null).sort((a,b)=>b[1]-a[1]);
+    const html=`<b>${esc(nice(r.dataset))}</b>${esc(r.domain||"")} · ${esc(r.origin||"")} · ${(r.rows||0).toLocaleString()} rows · ${r.numeric_features} features<br>Δ ${d3.format("+.3f")(r.delta_accuracy)} [${d3.format("+.3f")(r.delta_accuracy_ci_low)}, ${d3.format("+.3f")(r.delta_accuracy_ci_high)}]<br>Best: ${esc(LABEL[accs[0][0]])} ${accs[0][1].toFixed(3)} · worst: ${esc(LABEL[accs[accs.length-1][0]])} ${accs[accs.length-1][1].toFixed(3)}${studied?"<br><i>Click to study below</i>":""}`;
+    g.on("mousemove",e=>showTip(e,html)).on("mouseleave",hideTip);
+    if(studied)g.on("click",()=>{st.ds=r.dataset;study();$("study").scrollIntoView({behavior:"smooth"})});
+  });
+  const c=d3.rollup(rows,v=>v.length,side);
+  $("screenNote").textContent=`At n = ${st.sn}: ${c.get("tree")||0} datasets favour trees, ${c.get("smooth")||0} favour smooth models, ${c.get("neither")||0} show no clear side.${st.sn===500?" Datasets too small for n = 500 plus a 300-row test set are left out at this size.":""}`;
+  syncs.forEach(f=>f());
+}
+
+function study(){
+  syncs.forEach(f=>f());
+  const sr=R.screen.find(r=>r.dataset===st.ds&&r.n===st.n)||R.screen.find(r=>r.dataset===st.ds);
+  $("stTitle").textContent=`${nice(st.ds)}, n = ${st.n}`;
+  $("stMeta").textContent=sr?`${sr.domain} · ${sr.origin} · ${(sr.rows||0).toLocaleString()} rows · ${sr.numeric_features} numeric features · screen says ${side(sr)==="neither"?"no clear side":"favours "+(side(sr)==="tree"?"trees":"smooth models")} at this size`:"";
+  acc();finds();scatter();dist();
+}
+
+function acc(){
+  const k=st.met,rows=ORDER.map(mo=>{const s=R.seeds[`${st.ds}|${st.n}|${mo}`];return s&&{mo,v:s[k],m:d3.mean(s[k])}}).filter(Boolean).sort((a,b)=>k==="acc"?b.m-a.m:a.m-b.m);
+  const el=$("chAcc"),W=el.clientWidth,rh=34,lw=W<480?112:140,H=rows.length*rh+30,[svg]=svgIn(el,H);
+  const x=d3.scaleLinear(d3.extent(rows.flatMap(r=>r.v)),[lw,W-56]).nice();
+  svg.append("g").attr("transform",`translate(0,${H-24})`).call(d3.axisBottom(x).ticks(W<480?4:7).tickSize(-(H-24))).call(axisStyle);
+  rows.forEach((r,i)=>{const y=i*rh+16,g=svg.append("g");
+    g.append("text").attr("y",y+4).style("font-weight",r.mo.startsWith("tabpfn")?700:400).text(LABEL[r.mo]);
+    g.selectAll(null).data(r.v).join("circle").attr("cx",v=>x(v)).attr("cy",(v,j)=>y+((j%5)-2)*2.4).attr("r",3.2).attr("fill",mc(r.mo)).attr("opacity",.45);
+    g.append("circle").attr("cx",x(r.m)).attr("cy",y).attr("r",8).attr("fill",mc(r.mo)).attr("stroke","var(--bg)").attr("stroke-width",2)
+      .on("mousemove",e=>showTip(e,`<b>${esc(LABEL[r.mo])}</b>mean ${r.m.toFixed(3)} · range ${d3.min(r.v).toFixed(3)}–${d3.max(r.v).toFixed(3)}<br>${R.seeds[`${st.ds}|${st.n}|${r.mo}`].sec}s per fit and predict`)).on("mouseleave",hideTip);
+    g.append("text").attr("x",W-50).attr("y",y+4).attr("class","soft").style("font-variant-numeric","tabular-nums").text(r.m.toFixed(3));
+  });
+}
+
+function finds(){
+  const m=mo=>d3.mean(R.seeds[`${st.ds}|${st.n}|${mo}`].acc),best=d3.greatest(CLASSIC,mo=>m(mo)),out=[];
+  for(const tv of["tabpfn_v35","tabpfn_v2"]){const d=m(tv)-m(best);
+    out.push(`<b style="color:${mc(tv)}">${LABEL[tv]}</b> ${Math.abs(d)<.005?"ties":d>0?"beats":"trails"} the best classic model, <b style="color:${mc(best)}">${esc(LABEL[best])}</b>, by ${Math.abs(d).toFixed(3)} accuracy (${m(tv).toFixed(3)} vs. ${m(best).toFixed(3)}).`)}
+  const d35=m("tabpfn_v35")-m("tabpfn_v2");out.push(`3.5 vs. v2: ${d35>=0?"+":"−"}${Math.abs(d35).toFixed(3)} accuracy.`);
+  const ranks=[];for(const ds of R.studied)for(const n of[100,500]){const s=ORDER.map(mo=>[mo,d3.mean(R.seeds[`${ds}|${n}|${mo}`].acc)]).sort((a,b)=>b[1]-a[1]);ranks.push(s[0][0])}
+  const top=d3.rollup(ranks,v=>v.length,d=>d);
+  out.push(`Across all ${ranks.length} studied dataset-size pairs, the most accurate model was TabPFN 3.5 in ${top.get("tabpfn_v35")||0}, TabPFN v2 in ${top.get("tabpfn_v2")||0}, and a classic model in ${ranks.length-(top.get("tabpfn_v35")||0)-(top.get("tabpfn_v2")||0)}.`);
+  $("finds").innerHTML=out.map(s=>`<li>${s}</li>`).join("");
+}
+
+function scatter(){
+  const P=R.preds[`${st.ds}|${st.n}`],a=P[st.tv],b=P[st.other],y=P.y,c0=resolve("--c0"),c1=resolve("--c1");
+  const el=$("chSc"),W=el.clientWidth,S=Math.min(W,520),m=36,[svg]=svgIn(el,S);
+  const x=d3.scaleLinear([0,1],[m,S-12]),yy=d3.scaleLinear([0,1],[S-m,12]);
+  svg.append("g").attr("transform",`translate(0,${S-m})`).call(d3.axisBottom(x).ticks(5).tickSize(-(S-m-12))).call(axisStyle);
+  svg.append("g").attr("transform",`translate(${m},0)`).call(d3.axisLeft(yy).ticks(5).tickSize(-(S-m-12))).call(axisStyle);
+  svg.append("rect").attr("x",x(.5)).attr("y",yy(.5)).attr("width",x(1)-x(.5)).attr("height",yy(0)-yy(.5)).attr("fill","var(--bad)").attr("opacity",.07);
+  svg.append("rect").attr("x",x(0)).attr("y",yy(1)).attr("width",x(.5)-x(0)).attr("height",yy(.5)-yy(1)).attr("fill","var(--bad)").attr("opacity",.07);
+  svg.append("line").attr("x1",x(0)).attr("y1",yy(0)).attr("x2",x(1)).attr("y2",yy(1)).attr("stroke","var(--ink)").attr("stroke-dasharray","4 4");
+  svg.append("text").attr("x",S-14).attr("y",S-m-8).attr("text-anchor","end").attr("class","lab").style("fill",mc(st.tv)).style("font-weight",700).text(LABEL[st.tv]+" →");
+  svg.append("text").attr("x",m+6).attr("y",26).attr("class","lab").style("fill",mc(st.other)).style("font-weight",700).text("↑ "+LABEL[st.other]);
+  svg.append("text").attr("x",x(.75)).attr("y",yy(.25)).attr("text-anchor","middle").attr("class","soft lab").style("font-size","12px").text("they disagree");
+  svg.append("g").selectAll("circle").data(d3.range(y.length)).join("circle").attr("cx",i=>x(a[i])).attr("cy",i=>yy(b[i])).attr("r",3.6)
+    .attr("fill",i=>y[i]?c1:c0).attr("fill-opacity",.75).attr("stroke","var(--bg)").attr("stroke-width",.6)
+    .on("mousemove",(e,i)=>showTip(e,`<b>Row ${i+1}, true class ${y[i]}</b>${esc(LABEL[st.tv])} ${a[i].toFixed(3)}<br>${esc(LABEL[st.other])} ${b[i].toFixed(3)}`)).on("mouseleave",hideTip);
+  const n=y.length,agree=d3.range(n).filter(i=>(a[i]>=.5)===(b[i]>=.5)).length,accA=d3.range(n).filter(i=>(a[i]>=.5)===!!y[i]).length,accB=d3.range(n).filter(i=>(b[i]>=.5)===!!y[i]).length;
+  $("scStats").innerHTML=[[`${(100*agree/n).toFixed(0)}%`,"rows where both predict the same class"],[d3.mean(d3.range(n),i=>Math.abs(a[i]-b[i])).toFixed(3),"mean |difference| in probability"],[(accA/n).toFixed(3),`${esc(LABEL[st.tv])} accuracy, seed 0`],[(accB/n).toFixed(3),`${esc(LABEL[st.other])} accuracy, seed 0`]].map(([v,t])=>`<div style="border-color:var(--line)"><b>${v}</b>${t}</div>`).join("");
+}
+
+function dist(){
+  const P=R.preds[`${st.ds}|${st.n}`],a=P[st.tv],rows=ORDER.filter(m=>m!==st.tv).map(mo=>({mo,d:d3.mean(P[mo],(v,i)=>Math.abs(v-a[i]))})).sort((p,q)=>p.d-q.d);
+  const rh=28,[svg,W]=svgIn($("chDist"),rows.length*rh+4),lw=124,x=d3.scaleLinear([0,d3.max(rows,d=>d.d)||1],[lw,W-50]);
+  rows.forEach((r,i)=>{const y=i*rh,g=svg.append("g").style("cursor","pointer").on("click",()=>{if(r.mo.startsWith("tabpfn"))return;st.other=r.mo;$("selO").value=r.mo;scatter();dist()});
+    g.append("text").attr("y",y+18).style("font-weight",r.mo===st.other?700:400).text(LABEL[r.mo]);
+    g.append("rect").attr("x",lw).attr("y",y+5).attr("height",rh-10).attr("width",Math.max(2,x(r.d)-lw)).attr("fill",mc(r.mo)).attr("opacity",r.mo===st.other?1:.6);
+    g.append("text").attr("x",x(r.d)+6).attr("y",y+18).attr("class","soft").text(`${r.d.toFixed(3)} · ${FAMILY[r.mo]}`)});
+}
+
+function resChart(){
+  const rows=d3.groups(R.resemblance,d=>`${d.dataset}|${d.n}`),el=$("chRes"),W=el.clientWidth,lw=W<560?136:230,rh=30,H=rows.length*rh+40,[svg]=svgIn(el,H);
+  const ext=d3.extent(R.resemblance.flatMap(d=>[d.ci_low,d.ci_high])),x=d3.scaleLinear([Math.min(ext[0],-.02),Math.max(ext[1],.02)],[lw,W-14]).nice();
+  svg.append("g").attr("transform",`translate(0,${H-24})`).call(d3.axisBottom(x).ticks(W<560?4:8).tickSize(-(H-24))).call(axisStyle);
+  svg.append("line").attr("x1",x(0)).attr("x2",x(0)).attr("y1",0).attr("y2",H-24).attr("stroke","var(--ink)");
+  svg.append("text").attr("x",x(0)-6).attr("y",H-30).attr("text-anchor","end").attr("class","soft lab").text("← closer to trees");
+  svg.append("text").attr("x",x(0)+6).attr("y",H-30).attr("class","soft lab").text("closer to smooth →");
+  rows.forEach(([key,rs],i)=>{const y=i*rh+14,[ds,n]=key.split("|"),role=rs[0].role,g=svg.append("g").style("cursor","pointer").on("click",()=>{st.ds=ds;st.n=+n;study();$("study").scrollIntoView({behavior:"smooth"})});
+    g.append("rect").attr("x",0).attr("y",y-rh/2).attr("width",W).attr("height",rh).attr("fill",ds===st.ds&&+n===st.n?"var(--line)":"transparent").attr("opacity",.5);
+    g.append("text").attr("y",y+4).style("font-size",W<560?"12px":"13px").text(`${nice(ds)} · ${n}`);
+    if(W>=560)g.append("text").attr("x",lw-10).attr("y",y+4).attr("text-anchor","end").style("font-size","12px").style("font-weight",600).style("fill",role==="tree"?"var(--rf)":role==="smooth"?"var(--gp)":"var(--soft)").text(role==="alternate"?"alternate":role+"-favouring");
+    rs.forEach(r=>{const c=mc(r.model),dy=r.model==="tabpfn_v2"?-5:5;
+      g.append("line").attr("x1",x(r.ci_low)).attr("x2",x(r.ci_high)).attr("y1",y+dy).attr("y2",y+dy).attr("stroke",c).attr("stroke-width",3).attr("stroke-linecap","round");
+      g.append("circle").attr("cx",x(r.d_tree_minus_d_smooth)).attr("cy",y+dy).attr("r",4.5).attr("fill",c)
+        .on("mousemove",e=>showTip(e,`<b>${esc(LABEL[r.model])} · ${esc(nice(ds))}, n=${n}</b>${r.d_tree_minus_d_smooth.toFixed(3)} [${r.ci_low.toFixed(3)}, ${r.ci_high.toFixed(3)}]<br>closer to: ${esc(r.closer_to)} · expected: ${esc(role)}`)).on("mouseleave",hideTip)})});
+  $("resSum").textContent=["tabpfn_v2","tabpfn_v35"].map(mo=>{const r=R.resemblance.filter(d=>d.model===mo&&d.role!=="alternate");return `${LABEL[mo]} sat on the expected side in ${r.filter(d=>String(d.matches_role)==="True").length} of ${r.length} cases`}).join("; ")+". Every miss had a CI that included zero.";
+}
+
+d3.json("data/real.json").then(r=>{
+  R=r;const scr=R.screen.filter(d=>d.status==="screened"),screened=new Set(scr.map(d=>d.dataset)),excl=R.screen.filter(d=>!screened.has(d.dataset)&&d.status!=="screened");
+  const ex=[...new Map(excl.map(d=>[d.dataset,d])).values()];
+  $("stats").innerHTML=[[String(screened.size),"OpenML datasets screened"],[String(R.studied.length),"studied with TabPFN"],["9","models per dataset"],[String(Object.keys(R.seeds).length*10),"model fits on the studied sets"]].map(([b,t])=>`<div><b>${b}</b>${t}</div>`).join("");
+  $("excl").innerHTML=ex.map(d=>`<tr><td data-l="Dataset">${esc(d.dataset)}</td><td data-l="Reason">${esc(d.status.replace(/^(excluded|skipped): /,""))}</td></tr>`).join("");
+  syncs=[chips("cSn",[100,500],()=>st.sn,d=>{st.sn=d;screen()},d=>"n = "+d),chips("cOr",["all","measured","simulated"],()=>st.origin,d=>{st.origin=d;screen()},d=>d==="all"?"All":d==="measured"?"Measured":"Simulated"),
+    chips("cDs",R.studied,()=>st.ds,d=>{st.ds=d;study();resChart()},d=>nice(d)),chips("cN",[100,500],()=>st.n,d=>{st.n=d;study();resChart()},d=>"n = "+d),
+    chips("cMet",["acc","ll"],()=>st.met,d=>{st.met=d;acc();syncs.forEach(f=>f())},d=>d==="acc"?"Accuracy":"Log loss"),
+    chips("cTv",["tabpfn_v35","tabpfn_v2"],()=>st.tv,d=>{st.tv=d;scatter();dist();syncs.forEach(f=>f())},d=>`<span class="sw" style="background:${mc(d)}"></span>${LABEL[d]}`)];
+  d3.select("#selO").selectAll("option").data(CLASSIC).join("option").attr("value",d=>d).text(d=>LABEL[d]);
+  $("selO").value=st.other;$("selO").onchange=e=>{st.other=e.target.value;scatter();dist()};
+  screen();study();resChart();
+  onResize(()=>{screen();acc();scatter();dist();resChart()});onTheme(()=>{scatter()});
+}).catch(e=>{$("finds").innerHTML=`<li>Could not load real.json (${esc(e.message)}).</li>`});
+}
+</script>
+</body>
+</html>
