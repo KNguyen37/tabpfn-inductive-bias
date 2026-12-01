@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TabPFN Bias Explorer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="band hero home"><div class="wrap">
+  <nav><b>TabPFN inductive bias</b><div><a href="index.html" aria-current="page">Overview</a><a href="synthetic.html">Synthetic</a><a href="real.html">Real data</a><a href="../index.html">Boundary explorer</a></div></nav>
+  <div class="herogrid">
+    <div>
+      <h1>What has TabPFN's prior learned?</h1>
+      <p class="lede">TabPFN learned its inductive bias from synthetic training tables instead of having it designed. We measure it from outside: fit on a few points, predict everywhere, and compare the result with seven classic models and across two TabPFN versions.</p>
+    </div>
+    <div class="stats" id="stats"></div>
+  </div>
+</div></header>
+
+<section class="band"><div class="wrap">
+  <h2>Three findings, each with its own page</h2>
+  <div class="cards">
+    <a class="card" href="synthetic.html" style="background:var(--synth)"><h3>Sharp, but not boxy</h3><p>On 2D shapes TabPFN's boundaries are far sharper than a GP's or SVM's, yet they curve freely instead of following the axes like trees.</p><p><b>Explore synthetic surfaces →</b></p></a>
+    <a class="card" href="real.html" style="background:var(--real)"><h3>Most accurate on real tables</h3><p>Across 8 OpenML datasets TabPFN 3.5 has the best average rank of all nine models, and it tends to lean toward whichever family a dataset favours.</p><p><b>Explore real datasets →</b></p></a>
+    <a class="card" href="#tests" style="background:var(--home)"><h3>Better than expected on hard targets</h3><p>We predicted TabPFN would under-fit tight spirals and fine checkerboards. It beat the best classic model there instead, so H2 is refuted.</p><p><b>See all 16 tests ↓</b></p></a>
+  </div>
+</div></section>
+
+<section class="band alt" id="tests"><div class="wrap">
+  <h2>Six hypotheses, frozen before any TabPFN result was read</h2>
+  <p>Each bar is the mean paired difference over 10 seeds with its 95% CI. The grey zone is the frozen margin: a CI clear of it in the predicted direction is <b style="color:var(--good)">supported</b>, clear the other way <b style="color:var(--bad)">refuted</b>, inside it <b>null</b>. Hover a bar for the exact cells and numbers.</p>
+  <div class="controls" style="border:0;margin:0"><div class="ctl">Show<div class="chips" id="cV"></div></div></div>
+  <div class="chart" id="chHyp"></div>
+  <div class="scroll" style="margin-top:22px"><table class="stack"><thead><tr><th></th><th>Hypothesis</th><th>Outcome</th></tr></thead><tbody id="hypT"></tbody></table></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>How the probe works</h2>
+  <div class="cards" style="grid-template-columns:repeat(4,minmax(0,1fr))" id="steps"></div>
+</div></section>
+
+<footer class="band" style="padding-block:22px"><div class="wrap">
+  <p class="note" style="max-width:none" id="prov"></p>
+  <p class="note" style="max-width:none">Kiet Nguyen and Nhan Doan · DS-GA 3001 Visualization for Machine Learning, NYU · fall 2026 · <a href="https://github.com/KNguyen37/tabpfn-inductive-bias">github.com/KNguyen37/tabpfn-inductive-bias</a></p>
+</div></footer>
+<style>@media(max-width:900px){#steps{grid-template-columns:repeat(2,minmax(0,1fr))!important}}@media(max-width:520px){#steps{grid-template-columns:minmax(0,1fr)!important}}</style>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="common.js"></script>
+<script>
+{
+const {$,esc,showTip,hideTip,svgIn,axisStyle,chips,onResize}=TB;
+const HYP={H1:"TabPFN's surfaces are sharper than GP and SVM but not axis-aligned like trees",H2:"TabPFN under-fits high-frequency targets (tight spirals, fine checkerboards)",H3:"TabPFN is humbler than trees far from data, but less so than a GP at tiny n",H4:"TabPFN resembles smooth models on smooth-favouring data and trees on tree-favouring data",H5:"TabPFN 3.5 is sharper and more rotation-sensitive than v2",H6:"TabPFN 3.5 captures periodic stripes that v2 misses"};
+const VC={supported:"var(--good)",refuted:"var(--bad)",null:"var(--soft)",inconclusive:"var(--ink)"};
+const STEPS=[["Sample","var(--tabpfn_v35)","A small problem: 8 synthetic 2D shapes at n = 10 to 200, or a real OpenML table at n = 100 or 500."],["Fit","var(--tabpfn_v2)","TabPFN v2 and 3.5 at their default ensembles, beside logistic regression, k-NN, RF, GBDT, SVM, MLP and GP."],["Paint","var(--svm)","Predict P(class 1) on a 200 × 200 grid around the data and on a far-field grid three times wider."],["Measure","var(--gp)","Jump share, axis alignment, far-field confidence and accuracy, compared seed by seed against frozen margins."]];
+let S,view="all";
+$("steps").innerHTML=STEPS.map(([h,c,t],i)=>`<div class="card" style="background:${c};min-height:0"><h3>${i+1}. ${h}</h3><p>${t}</p></div>`).join("");
+
+function hyp(){
+  const rows=S.hypotheses.filter(r=>view==="all"||(view==="v2"?r.test.startsWith("v2"):view==="v35"?r.test.startsWith("3.5:"):r.test.startsWith("3.5 − v2")));
+  const el=$("chHyp"),W=el.clientWidth,lw=W<640?150:270,rr=100,rh=34,H=rows.length*rh+34,[svg]=svgIn(el,H);
+  const x=d3.scaleLinear([-.3,.6],[lw,W-rr]);
+  svg.append("g").attr("transform",`translate(0,${H-24})`).call(d3.axisBottom(x).ticks(W<640?4:9).tickSize(-(H-24))).call(axisStyle);
+  svg.append("line").attr("x1",x(0)).attr("x2",x(0)).attr("y1",0).attr("y2",H-24).attr("stroke","var(--ink)");
+  rows.forEach((r,i)=>{const y=i*rh+16,c=VC[r.verdict]||"var(--ink)",g=svg.append("g");
+    if(i&&r.hypothesis!==rows[i-1].hypothesis)g.append("line").attr("x1",0).attr("x2",W).attr("y1",y-rh/2).attr("y2",y-rh/2).attr("stroke","var(--line)").attr("stroke-width",2);
+    g.append("rect").attr("x",x(-r.margin)).attr("width",x(r.margin)-x(-r.margin)).attr("y",y-12).attr("height",24).attr("fill","var(--soft)").attr("opacity",.18);
+    g.append("text").attr("y",y+4).style("font-size",W<640?"12px":"13px").html(`<tspan font-weight="700">${esc(r.hypothesis)}</tspan> ${esc(W<640?r.test.replace(/^(v2|3\.5)( − v2)?: /,"$1 "):r.test)}`);
+    g.append("line").attr("x1",x(r.ci_low)).attr("x2",x(r.ci_high)).attr("y1",y).attr("y2",y).attr("stroke",c).attr("stroke-width",6).attr("stroke-linecap","round");
+    g.append("circle").attr("cx",x(r.mean_diff)).attr("cy",y).attr("r",7).attr("fill",c).attr("stroke","var(--bg)").attr("stroke-width",2);
+    g.append("text").attr("x",W-rr+12).attr("y",y+4).style("fill",c).style("font-weight",700).text(r.verdict);
+    g.append("rect").attr("x",0).attr("y",y-rh/2).attr("width",W).attr("height",rh).attr("fill","transparent")
+      .on("mousemove",e=>showTip(e,`<b>${esc(r.hypothesis)} · ${esc(r.test)}</b>mean ${r.mean_diff} [${r.ci_low}, ${r.ci_high}]<br>margin ${r.margin} · effect size d = ${r.effect_size_d}<br>cells: ${esc(r.cells)}${r.note?"<br>"+esc(r.note):""}`)).on("mouseleave",hideTip)});
+}
+
+function table(){
+  const by=d3.group(S.hypotheses,d=>d.hypothesis);
+  $("hypT").innerHTML=Object.entries(HYP).map(([h,t])=>{const rs=by.get(h)||[];let out;
+    if(h==="H4"){const r=S.resemblance.filter(d=>d.role!=="alternate");out=`Descriptive: TabPFN sat on the expected side in ${r.filter(d=>String(d.matches_role)==="True").length} of ${r.length} dataset-size-version cases (see Real data)`}
+    else{const v=d3.rollup(rs,x=>x.length,d=>d.verdict);out=[...v].map(([k,c])=>`<b style="color:${VC[k]}">${c} ${esc(k)}</b>`).join(", ")+` of ${rs.length} tests`}
+    return `<tr><td data-l="" style="font-family:'Space Grotesk';font-weight:700">${h}</td><td data-l="Hypothesis">${esc(t)}</td><td data-l="Outcome">${out}</td></tr>`}).join("");
+}
+
+d3.json("data/summary.json").then(s=>{
+  S=s;const tab=(s.runs.tabpfn_v2||0)+(s.runs.tabpfn_v35||0),cls=d3.sum(Object.entries(s.runs).filter(([k])=>!k.startsWith("tabpfn")),d=>d[1]);
+  $("stats").innerHTML=[[tab.toLocaleString(),"TabPFN runs on synthetic problems"],[cls.toLocaleString(),"classic-model runs on the same problems"],["33","real datasets screened, 8 studied"],[`${s.hypotheses.filter(h=>h.verdict==="supported").length} / ${s.hypotheses.length}`,"frozen tests supported"]].map(([b,t])=>`<div><b>${b}</b>${t}</div>`).join("");
+  $("prov").textContent=`Every number comes from committed files in results/metrics (hypotheses.csv, resemblance.csv, *_synth.csv). The committed TabPFN synthetic results hold ${tab.toLocaleString()} of 2,560 runs; the rest finished on Dec 1 and are not merged yet. The hypothesis tests shown here were computed from the committed runs and will be recomputed once the full sweep is merged.`;
+  const sync=chips("cV",["all","v2","v35","cmp"],()=>view,d=>{view=d;sync();hyp()},d=>({all:"All tests",v2:"TabPFN v2",v35:"TabPFN 3.5",cmp:"3.5 vs. v2"})[d]);
+  sync();hyp();table();onResize(hyp);
+}).catch(e=>{$("hypT").innerHTML=`<tr><td>Could not load summary.json (${esc(e.message)})</td></tr>`});
+}
+</script>
+</body>
+</html>
