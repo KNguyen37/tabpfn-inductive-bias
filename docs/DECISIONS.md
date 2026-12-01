@@ -125,3 +125,12 @@ family gaps. Hypothesis tests are in `PROJECT.md`.
 - **Synthetic design:** 8 datasets, 4 variants, n in {10, 30, 60, 200}, 10 seeds. Checkerboard was added because H2 requires it. Reasons for nesting, shared grids and label noise are in `src/tabbias/synth.py`.
 - **TabPFN sweep timing:** the synthetic sweep may run before the Nov 10 freeze, on the condition that nobody reads its metrics or surfaces until the freeze is done. Only run counts, timing and failures may be checked. Grids are saved, so shape metrics can be recomputed after the threshold is final. A change to the synthetic design itself would require rerunning.
 - **Repo visibility:** public, so instructors can reach it without being added individually.
+
+## Exception: TabPFN runs on Nhan's laptop GPU (Dec 1, 2026)
+Nhan ran 111 TabPFN runs (checker_fine, noise10 and noise20; v2 and 3.5) on a local RTX 5070 Ti instead of Kiet's
+Colab GPU, which breaks the compute rule above. They used the same code, `tabpfn` defaults (resolved
+`n_estimators` = 8) and the default v2 and 3.5 checkpoints, and they fill design cells the Colab sweep had not
+reached, with no overlap. Kiet imports them, keeping `device` on every row so they can be filtered out. None of
+the frozen tests read these cells (all use the clean variant), so `hypotheses.csv` is unchanged. Approved by Kiet
+by merging this PR. Status after import: 2,215 of 2,560 TabPFN synthetic runs; still missing are checker_fine clean
+and rot45 for seeds 1-9 (H2 and H5 rotation drop), checker_fine noise10 for 33 runs, and stripes noise10/noise20/rot45.
