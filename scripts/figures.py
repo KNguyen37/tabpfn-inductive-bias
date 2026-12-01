@@ -109,6 +109,45 @@ def fig_context_growth(grids, models, dataset, name):
     plt.close(fig)
 
 
+def fig_gallery(grids, models, dataset, n, name, mystery=None):
+    """One dataset, one panel per model, in two rows; optional last panel left as a question."""
+    problem = make_problem(dataset, "clean", 0)
+    slots = len(models) + (1 if mystery else 0)
+    cols = (slots + 1) // 2
+    fig, axes = plt.subplots(2, cols, figsize=(2.6 * cols, 5.6))
+    for ax, model in zip(axes.flat, models):
+        draw_surface(ax, *grids.get(dataset, "clean", n, model), problem, n)
+        ax.set_title(LABEL[model], fontsize=12, color=COLOR[FAMILY[model]], fontweight="bold")
+    for ax in list(axes.flat)[len(models):]:
+        ax.set_xticks([]), ax.set_yticks([])
+        for spine in ax.spines.values():
+            spine.set_visible(False)
+    if mystery:
+        ax = axes.flat[len(models)]
+        ax.set_facecolor("#f1efea")
+        ax.text(0.5, 0.5, "?", ha="center", va="center", fontsize=64, color=COLOR["tabpfn"], fontweight="bold",
+                transform=ax.transAxes)
+        ax.set_title(mystery, fontsize=12, color=COLOR["tabpfn"], fontweight="bold")
+    fig.subplots_adjust(wspace=0.06, hspace=0.16, left=0.01, right=0.99, top=0.93, bottom=0.01)
+    fig.savefig(OUT / name)
+    plt.close(fig)
+
+
+def fig_showdown(grids, frame, models, dataset, n, name):
+    """One dataset, one row of models, each titled with mean test accuracy over all seeds."""
+    problem = make_problem(dataset, "clean", 0)
+    cell = frame[(frame.dataset == dataset) & (frame.variant == "clean") & (frame.n == n)]
+    fig, axes = plt.subplots(1, len(models), figsize=(2.6 * len(models), 3.1))
+    for ax, model in zip(axes, models):
+        draw_surface(ax, *grids.get(dataset, "clean", n, model), problem, n)
+        rows = cell[cell.model == model]
+        ax.set_title(f"{LABEL[model]}\naccuracy {rows.accuracy.mean():.3f}  ({rows.seed.nunique()} seeds)",
+                     fontsize=11, color=COLOR[FAMILY[model]], fontweight="bold")
+    fig.subplots_adjust(wspace=0.06, left=0.01, right=0.99, top=0.80, bottom=0.01)
+    fig.savefig(OUT / name)
+    plt.close(fig)
+
+
 def fig_metric_map(frame, models, name):
     clean = frame[frame.variant == "clean"]
     per_seed = clean.groupby(["model", "seed"])[["axis_alignment", "jump_share"]].mean().reset_index()
@@ -207,6 +246,15 @@ def main():
     fig_metric_map(frame, models, f"metric_map{suffix}.png")
     fig_far_field(frame, models, f"far_field{suffix}.png")
     fig_real_screen("real_screen.png")
+    for dataset in ("moons", "circles", "spirals_medium"):
+        fig_gallery(grids, list(CLASSIC), dataset, 30 if dataset != "spirals_medium" else 60,
+                    f"gallery_{dataset}.png", mystery="TabPFN")
+    if args.tabpfn:
+        for dataset in ("moons", "circles", "spirals_medium"):
+            fig_gallery(grids, list(CLASSIC) + ["tabpfn_v35"], dataset, 30 if dataset != "spirals_medium" else 60,
+                        f"gallery_{dataset}_reveal.png")
+        fig_showdown(grids, frame, ["gp", "mlp", "rf", "gbdt", *TABPFN], "spirals_tight", 200,
+                     "showdown_spirals_tight_n200.png")
     print(sorted(p.name for p in OUT.glob("*.png")))
 
 
