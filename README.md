@@ -10,12 +10,12 @@ We fit it to small problems, predict across a dense 2D grid, and compare the res
 seven classic models and across TabPFN versions.
 
 ## Explore the results
-**[Open the interactive explorer →](https://knguyen37.github.io/tabpfn-inductive-bias/interface/explorer/)**
+**[Open the interactive explorer →](https://github.com/NhanDoan1203/tabpfn-explorer)**
 
 Three D3 pages: an overview with the frozen hypothesis tests, a synthetic-surface explorer (compare any two
 of the nine models, grow the context size, browse the bias map) and a real-data explorer (the 33-dataset screen,
-per-seed accuracy and prediction-by-prediction comparisons on the 8 studied datasets). The original
-[boundary explorer](https://knguyen37.github.io/tabpfn-inductive-bias/interface/) is linked from every page.
+per-seed accuracy and prediction-by-prediction comparisons on the 8 studied datasets). The original boundary
+explorer is linked from every page.
 
 To run it locally: `python3 -m http.server -d interface 8000`, then open http://localhost:8000/explorer/.
 
