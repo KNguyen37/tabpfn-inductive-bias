@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TabPFN Boundary Explorer</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<style>
+:root {
+  --surface: #fcfcfb; --panel: #ffffff; --ink: #0b0b0b; --ink-2: #52514e; --muted: #8a8984;
+  --rule: #e4e3df; --accent: #2a78d6; --class0: #2a78d6; --class1: #eb6834; --diff: #6250d6;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--surface); color: var(--ink);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1180px; margin: 0 auto; padding: 20px 16px 40px; }
+h1 { font-size: 22px; margin: 0 0 2px; letter-spacing: -0.01em; }
+.lede { color: var(--ink-2); margin: 0 0 16px; max-width: 760px; }
+.controls { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: end; padding: 12px 14px;
+  background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; }
+.control { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-2); }
+select { font: inherit; font-size: 14px; padding: 5px 8px; border: 1px solid var(--rule); border-radius: 6px;
+  background: var(--panel); color: var(--ink); }
+input[type=range] { width: 190px; accent-color: var(--accent); }
+.ticks { display: flex; justify-content: space-between; width: 190px; font-size: 11px; color: var(--muted); }
+.toggle { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--ink); }
+.panels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 16px; }
+.panel { background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 10px; }
+.panel h2 { font-size: 13px; margin: 0 0 6px; display: flex; justify-content: space-between; gap: 8px; }
+.panel h2 .tag { font-weight: 400; color: var(--muted); }
+.view { position: relative; width: 100%; aspect-ratio: 1; }
+.view canvas, .view svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.view canvas { image-rendering: auto; border-radius: 4px; }
+.legend { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--ink-2); margin-top: 6px; }
+.legend .bar { flex: 1; height: 8px; border-radius: 4px; }
+.metrics { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; font-variant-numeric: tabular-nums; }
+.metrics td { padding: 2px 0; border-top: 1px solid var(--rule); }
+.metrics td:last-child { text-align: right; }
+.section { margin-top: 22px; }
+.section h3 { font-size: 14px; margin: 0 0 2px; }
+.section p { margin: 0 0 8px; color: var(--ink-2); font-size: 12px; }
+.multiples { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.thumb { background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 6px; cursor: pointer; }
+.thumb:hover { border-color: var(--muted); }
+.thumb.a { outline: 2px solid var(--ink); }
+.thumb.b { outline: 2px dashed var(--ink-2); }
+.thumb .name { font-size: 11px; margin-top: 4px; display: flex; justify-content: space-between; }
+.thumb .name span:last-child { color: var(--muted); }
+.note { font-size: 12px; color: var(--muted); margin-top: 18px; }
+@media (max-width: 760px) { .panels { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>What has TabPFN's prior learned?</h1>
+  <p class="lede">Every model is fit on the same few points and asked for P(class 1) everywhere on a grid.
+    Slide the context size to watch a boundary form; pick two models to see exactly where they disagree.</p>
+
+  <div class="controls">
+    <label class="control">Dataset <select id="dataset"></select></label>
+    <div class="control">Context size <span id="nlabel"></span>
+      <input id="n" type="range" min="0" max="3" step="1" value="2">
+      <div class="ticks"><span>10</span><span>30</span><span>60</span><span>200</span></div>
+    </div>
+    <label class="control">Model A <select id="modelA"></select></label>
+    <label class="control">Model B <select id="modelB"></select></label>
+    <label class="toggle"><input id="points" type="checkbox" checked> Show context points</label>
+  </div>
+
+  <div class="panels">
+    <div class="panel"><h2><span id="titleA"></span><span class="tag">model A</span></h2>
+      <div class="view" id="viewA"></div><table class="metrics" id="metricsA"></table></div>
+    <div class="panel"><h2><span id="titleB"></span><span class="tag">model B</span></h2>
+      <div class="view" id="viewB"></div><table class="metrics" id="metricsB"></table></div>
+    <div class="panel"><h2><span>Disagreement |pA − pB|</span><span class="tag" id="meanDiff"></span></h2>
+      <div class="view" id="viewD"></div>
+      <div class="legend"><span>0</span><div class="bar" id="diffbar"></div><span>1</span></div>
+      <p class="note" style="margin-top:8px">Dark = the two models give very different probabilities. Lines: each model's 0.5 boundary (A solid, B dashed).</p>
+    </div>
+  </div>
+  <div class="legend" style="max-width:360px"><span>P(class 1) = 0</span><div class="bar" id="pbar"></div><span>1</span></div>
+
+  <div class="section">
+    <h3>All models on this dataset</h3>
+    <p>Click to set model A; shift-click to set model B.</p>
+    <div class="multiples" id="multiples"></div>
+  </div>
+  <p class="note" id="footer"></p>
+</main>
+<script>
+const DATA = "data/seed0";
+const NS = [10, 30, 60, 200];
+const ORDER = ["logreg", "svm", "gp", "mlp", "knn", "rf", "gbdt", "tabpfn_v2", "tabpfn_v35"];
+const LABEL = { logreg: "Logistic regression", svm: "SVM (RBF)", gp: "Gaussian process", mlp: "MLP", knn: "k-NN",
+  rf: "Random forest", gbdt: "Gradient boosting", tabpfn_v2: "TabPFN v2", tabpfn_v35: "TabPFN 3.5" };
+const PRETTY = { moons: "Moons", circles: "Circles", xor: "XOR", spirals_loose: "Spirals (loose)",
+  spirals_medium: "Spirals (medium)", spirals_tight: "Spirals (tight)", stripes: "Stripes", checker_fine: "Checkerboard" };
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const pColor = d3.scaleLinear().domain([0, 0.5, 1]).range([css("--class0"), "#f4f3f0", css("--class1")]).interpolate(d3.interpolateLab);
+const dColor = d3.scaleLinear().domain([0, 1]).range(["#f7f6fd", css("--diff")]).interpolate(d3.interpolateLab);
+const state = { dataset: null, n: 60, a: "gp", b: "rf", points: true };
+const cache = new Map();
+let index = [];
+
+function decode(item) {
+  const bytes = Uint8Array.from(atob(item.p_uint8_b64), c => c.charCodeAt(0));
+  return Float32Array.from(bytes, v => v / 255);
+}
+async function grid(dataset, n, model) {
+  const key = `${dataset}/clean/n${n}/seed0/${model}`;
+  if (!cache.has(key)) cache.set(key, d3.json(`${DATA}/${key}.json`).then(d => ({ ...d, p: decode(d) })));
+  return cache.get(key);
+}
+async function points(dataset) {
+  const key = `${dataset}/points`;
+  if (!cache.has(key)) cache.set(key, d3.json(`${DATA}/${dataset}/clean/seed0/points.json`));
+  return cache.get(key);
+}
+
+function paint(container, values, res, color, opts = {}) {
+  const el = d3.select(container);
+  let canvas = el.select("canvas");
+  if (canvas.empty()) { canvas = el.append("canvas"); el.append("svg"); }
+  canvas.attr("width", res).attr("height", res);
+  const ctx = canvas.node().getContext("2d");
+  const image = ctx.createImageData(res, res);
+  for (let row = 0; row < res; row++) {
+    for (let col = 0; col < res; col++) {
+      const c = d3.rgb(color(values[row * res + col]));
+      const o = ((res - 1 - row) * res + col) * 4;  // rows follow y ascending; canvas row 0 is the top
+      image.data[o] = c.r; image.data[o + 1] = c.g; image.data[o + 2] = c.b; image.data[o + 3] = 255;
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+  const svg = el.select("svg").attr("viewBox", `0 0 ${res} ${res}`).attr("preserveAspectRatio", "none");
+  svg.selectAll("*").remove();
+  const clipId = `clip-${container.id || Math.random().toString(36).slice(2)}`;
+  svg.append("clipPath").attr("id", clipId).append("rect").attr("width", res).attr("height", res);
+  const flip = svg.append("g").attr("clip-path", `url(#${clipId})`)
+    .append("g").attr("transform", `translate(0,${res}) scale(1,-1)`);
+  // Contours close along the grid frame; pad by one replicated cell so closures fall outside the clip.
+  const path = d3.geoPath(d3.geoTransform({ point(x, y) { this.stream.point(x - 1, y - 1); } }));
+  const padded = values => {
+    const out = new Float32Array((res + 2) * (res + 2));
+    for (let r = 0; r < res + 2; r++) for (let c = 0; c < res + 2; c++) {
+      out[r * (res + 2) + c] = values[Math.min(res - 1, Math.max(0, r - 1)) * res + Math.min(res - 1, Math.max(0, c - 1))];
+    }
+    return out;
+  };
+  for (const line of opts.contours || []) {
+    flip.append("path").datum(d3.contours().size([res + 2, res + 2]).thresholds([0.5])(padded(line.values))[0])
+      .attr("d", path).attr("fill", "none").attr("stroke", css("--ink"))
+      .attr("stroke-width", line.width || 0.7).attr("stroke-dasharray", line.dash || null)
+      .attr("vector-effect", "non-scaling-stroke");
+  }
+  if (opts.points) {
+    const { pts, n, halfWidth } = opts.points;
+    const scale = d3.scaleLinear().domain([-halfWidth, halfWidth]).range([0, res]);
+    flip.selectAll("circle").data(d3.range(n)).join("circle")
+      .attr("cx", i => scale(pts.x[i])).attr("cy", i => scale(pts.y[i]))
+      .attr("r", n > 60 ? 0.9 : 1.4)
+      .attr("fill", i => pts.label[i] ? "#b5461b" : "#1b4f8f").attr("stroke", "white").attr("stroke-width", 0.3);
+  }
+}
+
+function metricsTable(selector, m) {
+  const rows = [["Test accuracy", m.accuracy], ["Log loss", m.log_loss], ["Jump share (sharpness)", m.jump_share],
+    ["Axis alignment", m.axis_alignment], ["Far-field confidence", m.far_field_confidence]];
+  d3.select(selector).selectAll("tr").data(rows).join("tr")
+    .html(([k, v]) => `<td>${k}</td><td>${v == null ? "n/a" : v.toFixed(3)}</td>`);
+}
+
+async function render() {
+  const { dataset, n, a, b } = state;
+  d3.select("#nlabel").text(`n = ${n}`);
+  const [ga, gb, pts] = await Promise.all([grid(dataset, n, a), grid(dataset, n, b), points(dataset)]);
+  const res = ga.res;
+  const overlay = state.points ? { pts, n, halfWidth: ga.half_width } : null;
+  paint("#viewA", ga.p, res, pColor, { contours: [{ values: ga.p, width: 1.2 }], points: overlay });
+  paint("#viewB", gb.p, res, pColor, { contours: [{ values: gb.p, width: 1.2, dash: "4 3" }], points: overlay });
+  const diff = ga.p.map((v, i) => Math.abs(v - gb.p[i]));
+  paint("#viewD", diff, res, dColor, { contours: [{ values: ga.p, width: 1 }, { values: gb.p, width: 1, dash: "4 3" }] });
+  d3.select("#meanDiff").text(`mean ${d3.mean(diff).toFixed(3)}`);
+  d3.select("#titleA").text(LABEL[a]);
+  d3.select("#titleB").text(LABEL[b]);
+  metricsTable("#metricsA", ga.metrics);
+  metricsTable("#metricsB", gb.metrics);
+  renderMultiples();
+}
+
+async function renderMultiples() {
+  const { dataset, n } = state;
+  const models = ORDER.filter(m => index.some(i => i.dataset === dataset && i.n === n && i.model === m));
+  const thumbs = d3.select("#multiples").selectAll(".thumb").data(models, d => d).join(enter => {
+    const t = enter.append("div").attr("class", "thumb");
+    t.append("div").attr("class", "view");
+    t.append("div").attr("class", "name");
+    return t;
+  });
+  thumbs.classed("a", d => d === state.a).classed("b", d => d === state.b)
+    .on("click", (event, d) => { if (event.shiftKey) state.b = d; else state.a = d; syncSelects(); render(); });
+  const pts = await points(dataset);
+  for (const node of thumbs.nodes()) {
+    const model = d3.select(node).datum();
+    const g = await grid(dataset, n, model);
+    paint(d3.select(node).select(".view").node(), g.p, g.res, pColor,
+      { contours: [{ values: g.p, width: 0.8 }], points: state.points ? { pts, n, halfWidth: g.half_width } : null });
+    const acc = g.metrics.accuracy;
+    d3.select(node).select(".name").html(`<span>${LABEL[model]}</span><span>${acc == null ? "" : acc.toFixed(2)}</span>`);
+  }
+}
+
+function syncSelects() {
+  d3.select("#modelA").property("value", state.a);
+  d3.select("#modelB").property("value", state.b);
+}
+
+d3.json(`${DATA}/index.json`).then(items => {
+  index = items.filter(i => i.variant === "clean" && i.seed === 0);
+  const datasets = Object.keys(PRETTY).filter(d => index.some(i => i.dataset === d));
+  const models = ORDER.filter(m => index.some(i => i.model === m));
+  state.dataset = datasets.includes("spirals_medium") ? "spirals_medium" : datasets[0];
+  if (models.includes("tabpfn_v2")) { state.a = "tabpfn_v2"; state.b = "gp"; }
+  d3.select("#dataset").selectAll("option").data(datasets).join("option").attr("value", d => d).text(d => PRETTY[d]);
+  for (const id of ["#modelA", "#modelB"]) {
+    d3.select(id).selectAll("option").data(models).join("option").attr("value", d => d).text(d => LABEL[d]);
+  }
+  d3.select("#dataset").property("value", state.dataset).on("change", e => { state.dataset = e.target.value; render(); });
+  d3.select("#n").property("value", NS.indexOf(state.n)).on("input", e => { state.n = NS[+e.target.value]; render(); });
+  d3.select("#modelA").on("change", e => { state.a = e.target.value; render(); });
+  d3.select("#modelB").on("change", e => { state.b = e.target.value; render(); });
+  d3.select("#points").on("change", e => { state.points = e.target.checked; render(); });
+  syncSelects();
+  const stops = d3.range(0, 1.01, 0.1);
+  d3.select("#pbar").style("background", `linear-gradient(90deg, ${stops.map(pColor).join(",")})`);
+  d3.select("#diffbar").style("background", `linear-gradient(90deg, ${stops.map(dColor).join(",")})`);
+  d3.select("#footer").text(`${index.length} precomputed surfaces · seed 0 · clean variant · grids precomputed offline (a static page cannot run TabPFN)`);
+  render();
+});
+</script>
+</body>
+</html>
