@@ -14,7 +14,7 @@ We add metrics over seeds, classic baselines, TabPFN-3.5, real-data tests, and a
 - **RQ2:** Does its bias appear to shift with the data? Reported as a multi-dataset case study, not a general law.
 - **RQ3:** Did TabPFN-3.5's scale, encoding and prior change its bias relative to v2?
 
-## Hypotheses (draft; frozen by Nov 10, before TabPFN sweep results are read)
+## Hypotheses (frozen Nov 30, 2026, before TabPFN sweep results were read; tests below)
 | | Hypothesis | Decided with |
 |---|---|---|
 | H1 | TabPFN's surfaces are sharper than GP and SVM but not axis-aligned like trees | jump share; axis alignment |
@@ -30,7 +30,23 @@ For each hypothesis, take the paired per-seed difference over 10 seeds and repor
 - **Null:** the CI lies entirely inside the margin.
 - **Inconclusive:** anything else.
 
-Margins are set by the Nov 10 freeze and recorded in `DECISIONS.md`. Seeds generalize over sampling within a dataset,
+Margins are recorded in `DECISIONS.md` (freeze, Nov 30).
+
+### How each hypothesis is tested (frozen)
+Each TabPFN version is tested separately. "Per seed" means the metric is first averaged over the cells named, then
+differenced within the seed, giving 10 paired differences. Unless stated, cells are the clean variant, all 8
+datasets and all 4 context sizes.
+
+| | Paired difference per seed | Supported when (CI clears margin) |
+|---|---|---|
+| H1 | (a) jump share: TabPFN − GP and TabPFN − SVM; (b) axis alignment: TabPFN − mean(RF, GBDT) | (a) both > +0.10 and (b) < −0.03 |
+| H2 | accuracy: TabPFN − best classic model (best by mean over seeds), on spirals_tight and checker_fine at n=200 | < −0.02 |
+| H3 | far-field confidence at n ∈ {10, 30}: (a) TabPFN − mean(RF, GBDT); (b) TabPFN − GP | (a) < −0.05 and (b) > +0.05 |
+| H4 | per real dataset and n: D_tree − D_smooth, where D_x = mean \|p_TabPFN − p_x\| over test points, x averaged over the group | descriptive: sign matches the dataset's role, CI excludes 0 |
+| H5 | 3.5 − v2: (a) jump share; (b) axis alignment; (c) rotation drop = accuracy(clean) − accuracy(rot45) | (a) > +0.10, (b) > +0.03, (c) > +0.02; each part reported on its own |
+| H6 | accuracy on stripes, n ∈ {60, 200}: 3.5 − v2 | > +0.02 |
+
+Refuted means the CI clears the margin in the opposite direction; null means the CI lies inside ±margin. Seeds generalize over sampling within a dataset,
 not across datasets, so cross-dataset claims stay descriptive.
 
 ## Known validity risks
