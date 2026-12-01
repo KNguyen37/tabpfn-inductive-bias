@@ -17,6 +17,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from matplotlib.colors import LinearSegmentedColormap
+from scipy.ndimage import gaussian_filter
 
 from tabbias.contract import SYNTH_DATASETS, SYNTH_N, RunKey, load_grid
 from tabbias.synth import make_problem
@@ -59,7 +60,9 @@ def draw_surface(ax, grid, half_width, problem, n, points=True):
     ax.imshow(grid, origin="lower", extent=[-half_width, half_width] * 2, cmap=SURFACE, vmin=0, vmax=1,
               interpolation="bilinear")
     xs = np.linspace(-half_width, half_width, grid.shape[0])
-    ax.contour(xs, xs, grid, levels=[0.5], colors=INK, linewidths=0.8)
+    # Contour on a lightly smoothed copy (same for every model) so a flat p ≈ 0.5 region
+    # draws as no line rather than speckle; the colored surface is unsmoothed.
+    ax.contour(xs, xs, gaussian_filter(grid, sigma=1.5), levels=[0.5], colors=INK, linewidths=0.8)
     if points:
         X, y = problem.context(n)
         ax.scatter(X[:, 0], X[:, 1], c=np.where(y == 1, "#b5461b", "#1b4f8f"), s=5 if n > 60 else 9,
@@ -128,7 +131,7 @@ def fig_metric_map(frame, models, name):
     handles = [plt.Line2D([], [], marker="o", ls="", color=c, label=f) for f, c in
                [("smooth", COLOR["smooth"]), ("tree", COLOR["tree"]), ("local (k-NN)", COLOR["local"])]
                + ([("TabPFN", COLOR["tabpfn"])] if any(m.startswith("tabpfn") for m in models) else [])]
-    ax.legend(handles=handles, frameon=False, loc="upper left", bbox_to_anchor=(0.02, 0.62), fontsize=8)
+    ax.legend(handles=handles, frameon=False, loc="lower right", fontsize=8)
     fig.savefig(OUT / name)
     plt.close(fig)
 
