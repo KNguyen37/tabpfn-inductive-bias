@@ -37,6 +37,7 @@ python3.11 -m venv .venv
 | TabPFN access and timing | `notebooks/colab_smoke_test.ipynb` | Colab GPU |
 | `results/metrics/tabpfn_synth.csv` | `notebooks/colab_sweep.ipynb` | Colab GPU |
 | `interface/explorer/data/summary.json`, `real.json` | `.venv/bin/python scripts/export_explorer.py` (after any change to `results/metrics`) | Laptop |
+| `interface/explorer/data/real_insights.json` | `python scripts/export_real_insights.py` (standard library only) | Laptop |
 
 Sweeps are resumable: run the same command again to continue. TabPFN v2.5 and later require accepting the
 Prior Labs license and setting `TABPFN_TOKEN`. Weights are licensed separately from this code.

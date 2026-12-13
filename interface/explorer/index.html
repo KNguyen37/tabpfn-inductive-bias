@@ -14,32 +14,33 @@
   <nav><b>TabPFN inductive bias</b><div><a href="index.html" aria-current="page">Overview</a><a href="synthetic.html">Synthetic</a><a href="real.html">Real data</a><a href="../index.html">Boundary explorer</a></div></nav>
   <div class="herogrid">
     <div>
-      <h1>What has TabPFN's prior learned?</h1>
-      <p class="lede">TabPFN learned its inductive bias from synthetic training tables instead of having it designed. We measure it from outside: fit on a few points, predict everywhere, and compare the result with seven classic models and across two TabPFN versions.</p>
+      <h1>What has TabPFN learned?</h1>
+      <p class="lede">TabPFN is a popular model for small tables. It learned its habits from synthetic data, so nobody wrote down what it assumes. We make those habits visible by comparing it with seven classic models on the same data.</p>
     </div>
     <div class="stats" id="stats"></div>
   </div>
 </div></header>
 
 <section class="band"><div class="wrap">
-  <h2>Three findings, each with its own page</h2>
-  <div class="cards">
-    <a class="card" href="synthetic.html" style="background:var(--synth)"><h3>Sharp, but not boxy</h3><p>On 2D shapes TabPFN's boundaries are far sharper than a GP's or SVM's, yet they curve freely instead of following the axes like trees.</p><p><b>Explore synthetic surfaces →</b></p></a>
-    <a class="card" href="real.html" style="background:var(--real)"><h3>Most accurate on real tables</h3><p>Across 8 OpenML datasets TabPFN 3.5 has the best average rank of all nine models, and it tends to lean toward whichever family a dataset favours.</p><p><b>Explore real datasets →</b></p></a>
-    <a class="card" href="#tests" style="background:var(--home)"><h3>Better than expected on hard targets</h3><p>We predicted TabPFN would under-fit tight spirals and fine checkerboards. It beat the best classic model there instead, so H2 is refuted.</p><p><b>See all 16 tests ↓</b></p></a>
+  <h2>Explore</h2>
+  <div class="cards try">
+    <a class="card" href="synthetic.html?ds=moons&vr=clean&n=10&a=tabpfn_v35&b=rf"><h3>1. Compare two models</h3><p>Pick any two of nine models and see where they disagree. Click a spot to ask all nine about it, or switch to see how sharpness is measured.</p><p><b>Open →</b></p></a>
+    <a class="card" href="synthetic.html?ds=spirals_loose&vr=clean&n=60&a=tabpfn_v35&b=svm#like"><h3>2. Which model does TabPFN act like?</h3><p>Each spot coloured by the classic model closest to TabPFN. Its learned habits turn out to be a patchwork of familiar ones.</p><p><b>Open →</b></p></a>
+    <a class="card" href="real.html"><h3>3. Real tables</h3><p>Do its habits carry over to real data? Which model it acts like, whether its confidence can be trusted, and who is right when models disagree.</p><p><b>Open →</b></p></a>
+    <a class="card" href="#tests"><h3>4. Check our predictions</h3><p>Six predictions written down before we saw any TabPFN result, each linked to the view that proves or disproves it.</p><p><b>See below ↓</b></p></a>
   </div>
 </div></section>
 
 <section class="band alt" id="tests"><div class="wrap">
-  <h2>Six hypotheses, frozen before any TabPFN result was read</h2>
-  <p>Each bar is the mean paired difference over 10 seeds with its 95% CI. The grey zone is the frozen margin: a CI clear of it in the predicted direction is <b style="color:var(--good)">supported</b>, clear the other way <b style="color:var(--bad)">refuted</b>, inside it <b>null</b>. Hover a bar for the exact cells and numbers.</p>
+  <h2>Our six predictions, and what happened</h2>
+  <p>Written down before we saw any TabPFN result. Each dot is the measured difference with its 95% range over 10 seeds; the grey band is "too small to matter". <b style="color:var(--good)">Supported</b> = clear of the band as predicted, <b style="color:var(--bad)">refuted</b> = clear the other way, <b>null</b> = inside it. Click a row, or <b>Show me</b>, to see the evidence.</p>
   <div class="controls" style="border:0;margin:0"><div class="ctl">Show<div class="chips" id="cV"></div></div></div>
   <div class="chart" id="chHyp"></div>
-  <div class="scroll" style="margin-top:22px"><table class="stack"><thead><tr><th></th><th>Hypothesis</th><th>Outcome</th></tr></thead><tbody id="hypT"></tbody></table></div>
+  <div class="scroll" style="margin-top:22px"><table class="stack"><thead><tr><th></th><th>Hypothesis</th><th>Outcome</th><th>Evidence</th></tr></thead><tbody id="hypT"></tbody></table></div>
 </div></section>
 
 <section class="band"><div class="wrap">
-  <h2>How the probe works</h2>
+  <h2>How it works</h2>
   <div class="cards" style="grid-template-columns:repeat(4,minmax(0,1fr))" id="steps"></div>
 </div></section>
 
@@ -53,10 +54,11 @@
 <script src="common.js"></script>
 <script>
 {
-const {$,esc,showTip,hideTip,svgIn,axisStyle,chips,onResize}=TB;
+const {$,esc,showTip,hideTip,svgIn,axisStyle,chips,onResize,EVIDENCE,evidenceHref}=TB;
+const evFor=h=>Object.keys(EVIDENCE).filter(k=>EVIDENCE[k].h===h);
 const HYP={H1:"TabPFN's surfaces are sharper than GP and SVM but not axis-aligned like trees",H2:"TabPFN under-fits high-frequency targets (tight spirals, fine checkerboards)",H3:"TabPFN is humbler than trees far from data, but less so than a GP at tiny n",H4:"TabPFN resembles smooth models on smooth-favouring data and trees on tree-favouring data",H5:"TabPFN 3.5 is sharper and more rotation-sensitive than v2",H6:"TabPFN 3.5 captures periodic stripes that v2 misses"};
 const VC={supported:"var(--good)",refuted:"var(--bad)",null:"var(--soft)",inconclusive:"var(--ink)"};
-const STEPS=[["Sample","var(--tabpfn_v35)","A small problem: 8 synthetic 2D shapes at n = 10 to 200, or a real OpenML table at n = 100 or 500."],["Fit","var(--tabpfn_v2)","TabPFN v2 and 3.5 at their default ensembles, beside logistic regression, k-NN, RF, GBDT, SVM, MLP and GP."],["Paint","var(--svm)","Predict P(class 1) on a 200 × 200 grid around the data and on a far-field grid three times wider."],["Measure","var(--gp)","Jump share, axis alignment, far-field confidence and accuracy, compared seed by seed against frozen margins."]];
+const STEPS=[["Sample","var(--tabpfn_v35)","A few labelled points: 8 synthetic 2D shapes (10 to 200 points) or 8 real tables."],["Fit","var(--tabpfn_v2)","TabPFN v2 and 3.5, plus seven classic models, on exactly the same points."],["Paint","var(--svm)","Ask every model how sure it is at every spot of the plane."],["Measure","var(--gp)","Score each picture for sharpness, direction and confidence far from the data, over 10 seeds."]];
 let S,view="all";
 $("steps").innerHTML=STEPS.map(([h,c,t],i)=>`<div class="card" style="background:${c};min-height:0"><h3>${i+1}. ${h}</h3><p>${t}</p></div>`).join("");
 
@@ -73,7 +75,7 @@ function hyp(){
     g.append("line").attr("x1",x(r.ci_low)).attr("x2",x(r.ci_high)).attr("y1",y).attr("y2",y).attr("stroke",c).attr("stroke-width",6).attr("stroke-linecap","round");
     g.append("circle").attr("cx",x(r.mean_diff)).attr("cy",y).attr("r",7).attr("fill",c).attr("stroke","var(--bg)").attr("stroke-width",2);
     g.append("text").attr("x",W-rr+12).attr("y",y+4).style("fill",c).style("font-weight",700).text(r.verdict);
-    g.append("rect").attr("x",0).attr("y",y-rh/2).attr("width",W).attr("height",rh).attr("fill","transparent")
+    g.append("rect").attr("x",0).attr("y",y-rh/2).attr("width",W).attr("height",rh).attr("fill","transparent").style("cursor","pointer").on("click",()=>{const k=evFor(r.hypothesis)[0];if(k)location.href=evidenceHref(k)})
       .on("mousemove",e=>showTip(e,`<b>${esc(r.hypothesis)} · ${esc(r.test)}</b>mean ${r.mean_diff} [${r.ci_low}, ${r.ci_high}]<br>margin ${r.margin} · effect size d = ${r.effect_size_d}<br>cells: ${esc(r.cells)}${r.note?"<br>"+esc(r.note):""}`)).on("mouseleave",hideTip)});
 }
 
@@ -82,7 +84,7 @@ function table(){
   $("hypT").innerHTML=Object.entries(HYP).map(([h,t])=>{const rs=by.get(h)||[];let out;
     if(h==="H4"){const r=S.resemblance.filter(d=>d.role!=="alternate");out=`Descriptive: TabPFN sat on the expected side in ${r.filter(d=>String(d.matches_role)==="True").length} of ${r.length} dataset-size-version cases (see Real data)`}
     else{const v=d3.rollup(rs,x=>x.length,d=>d.verdict);out=[...v].map(([k,c])=>`<b style="color:${VC[k]}">${c} ${esc(k)}</b>`).join(", ")+` of ${rs.length} tests`}
-    return `<tr><td data-l="" style="font-family:'Space Grotesk';font-weight:700">${h}</td><td data-l="Hypothesis">${esc(t)}</td><td data-l="Outcome">${out}</td></tr>`}).join("");
+    return `<tr><td data-l="" style="font-family:'Space Grotesk';font-weight:700">${h}</td><td data-l="Hypothesis">${esc(t)}</td><td data-l="Outcome">${out}</td><td data-l="Evidence">${evFor(h).map(k=>`<a class="showme" href="${evidenceHref(k)}">Show me${evFor(h).length>1?" · "+esc(EVIDENCE[k].title.split("· ")[1]):""} →</a>`).join("")}</td></tr>`}).join("");
 }
 
 d3.json("data/summary.json").then(s=>{
