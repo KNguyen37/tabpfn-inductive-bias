@@ -13,94 +13,65 @@
   <nav><b>TabPFN inductive bias</b><div><a href="index.html">Overview</a><a href="synthetic.html" aria-current="page">Synthetic</a><a href="real.html">Real data</a><a href="../index.html">Boundary explorer</a></div></nav>
   <div class="herogrid">
     <div>
-      <h1>On synthetic shapes, TabPFN draws sharp boundaries that curve instead of following the axes</h1>
-      <p class="lede">Eight 2D problems, four context sizes, nine models. Every model sees the same points and paints P(class 1) across the plane. Pick two and compare.</p>
+      <h1>Same points, different guesses</h1>
+      <p class="lede">Every model sees the same training points and colours the whole plane by how sure it is of each class. Pick two models and compare how they fill in the gaps.</p>
     </div>
     <div class="stats" id="stats"></div>
   </div>
 </div></header>
 
 <section class="band" style="padding-top:0"><div class="wrap">
+  <div id="evBanner"></div>
   <div class="controls">
     <div class="ctl">Dataset<div class="chips" id="cDs"></div></div>
     <div class="ctl">Variant<div class="chips" id="cVr"></div></div>
-    <div class="ctl">Context size n<div class="chips"><span class="chips" id="cN"></span><button type="button" class="btn play" id="play">▶ Grow n</button></div></div>
+    <div class="ctl" style="position:relative">Context size n <span class="note" id="nBlend" style="font-weight:400;position:absolute;left:108px;top:0;white-space:nowrap"></span><div class="chips"><span class="chips" id="cN"></span><button type="button" class="btn play" id="play">▶ Grow n</button></div></div>
     <div class="ctl"><label for="selA">Model A</label><select id="selA"></select></div>
     <div class="ctl"><label for="selB">Model B</label><select id="selB"></select></div>
+    <div class="ctl">Show<div class="chips" id="cLens"></div></div>
     <div class="ctl">Points<div class="chips"><button type="button" id="tPts" aria-pressed="true">Shown</button></div></div>
+    <div class="ctl">Share<div class="chips"><button type="button" id="copy">Copy link</button></div></div>
   </div>
   <div class="tri">
     <div class="pane"><h3><b id="tA"></b><span>A · solid line</span></h3><div class="sq" id="vA"></div></div>
     <div class="pane"><h3><b id="tB"></b><span>B · dashed line</span></h3><div class="sq" id="vB"></div></div>
     <div class="pane"><h3><b>Where they disagree</b><span id="mD"></span></h3><div class="sq" id="vD"></div></div>
   </div>
-  <div class="tri"><div class="key"><span>class 0</span><i id="kP"></i><span>class 1</span></div><div></div><div class="key"><span>agree</span><i id="kD"></i><span>|pA − pB| = 1</span></div></div>
-
-  <div class="two" style="margin-top:30px">
-    <div>
-      <h2 id="fTitle"></h2>
-      <ul class="finds" id="finds"></ul>
-    </div>
-    <div>
-      <h3>Measured bias, A vs. B</h3>
-      <div class="legend" id="lgAB"></div>
-      <div class="chart" id="chDb"></div>
-      <p class="note">Means over all seeds for this dataset, variant and n. The surfaces above are seed 0.</p>
-    </div>
+  <div class="tri"><div class="key" id="keyA"><span>class 0</span><i id="kP"></i><span>class 1</span></div><div></div><div class="key"><span>agree</span><i id="kD"></i><span>|pA − pB| = 1</span></div></div>
+  <p class="lensnote" id="lensNote"></p>
+  <div class="probe">
+    <div><h3>Ask every model about one point</h3><p class="note" id="prNote"></p></div>
+    <div class="chart" id="chProbe"></div>
   </div>
+  <h3 id="fTitle" style="margin-top:26px"></h3>
+  <ul class="finds" id="finds"></ul>
 </div></section>
 
-<section class="band alt"><div class="wrap">
-  <h2>Bias map: where each model sits on every dataset</h2>
-  <p>One dot per model and dataset at the current n and variant. Trees sit far right (axis-aligned), smooth models sit low (gradual). Hover to trace a model; click a dot to load it as model A.</p>
-  <div class="controls" style="border:0;margin:0;padding-top:4px">
-    <div class="ctl"><label for="selX">Horizontal</label><select id="selX"></select></div>
-    <div class="ctl"><label for="selY">Vertical</label><select id="selY"></select></div>
+<section class="band alt" id="like"><div class="wrap">
+  <h2>Which classic model does TabPFN act like?</h2>
+  <p>Each spot is coloured by the classic model whose answer is closest to TabPFN's there. Grey means all classic models already agree, so there is nothing to choose.</p>
+  <div class="controls" style="border:0;margin:0;padding-top:4px"><div class="ctl">TabPFN version<div class="chips" id="cLv"></div></div></div>
+  <div class="two">
+    <div><div class="sq" id="vLk" style="max-width:460px"></div><div class="legend" id="lgLk" style="margin-top:8px"></div></div>
+    <div><h3 id="lkTop"></h3><div class="chart" id="chLk"></div><p id="lkNote" style="margin-top:12px"></p></div>
   </div>
-  <div class="legend" id="lgMap"></div>
-  <div class="chart" id="chMap"></div>
-</div></section>
-
-<section class="band"><div class="wrap wide">
-  <div>
-    <h2>How each model changes as it sees more points</h2>
-    <div class="chips" id="cMet" style="margin-bottom:8px"></div>
-    <p class="note" id="metNote"></p>
-    <div class="chart" id="chLine"></div>
-  </div>
-  <div>
-    <h2>Ranking at this n</h2>
-    <p class="note" id="rankNote"></p>
-    <div class="chart" id="chRank"></div>
-  </div>
-</div></section>
-
-<section class="band alt"><div class="wrap">
-  <h2>The whole lineup on this dataset</h2>
-  <p class="note">Click a surface to make it model A; shift-click for model B. The number is mean accuracy.</p>
-  <div class="lineup" id="thumbs"></div>
 </div></section>
 
 <footer class="band" style="padding-block:22px"><div class="wrap"><p class="note" id="prov" style="max-width:none"></p></div></footer>
-<style>
-.lineup{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:10px}
-.thumb{cursor:pointer;font:12px Inter;border:0;background:none;padding:0;text-align:left;color:var(--ink)}
-.thumb .sq{border-width:3px}
-.thumb div:last-child{display:flex;justify-content:space-between;gap:4px;margin-top:5px}
-.thumb span:last-child{color:var(--soft);font-variant-numeric:tabular-nums}
-@media(max-width:1000px){.lineup{grid-template-columns:repeat(5,minmax(0,1fr))}}
-@media(max-width:560px){.lineup{grid-template-columns:repeat(3,minmax(0,1fr))}}
-</style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script src="common.js"></script>
 <script>
 {
-const {ORDER,LABEL,$,esc,fmt,mc,resolve,showTip,hideTip,svgIn,axisStyle,chips,onTheme,onResize}=TB;
+const {ORDER,LABEL,$,esc,fmt,mc,resolve,showTip,hideTip,svgIn,axisStyle,chips,onTheme,onResize,params,banner}=TB;
+const CLASSIC=ORDER.filter(m=>!m.startsWith("tabpfn"));
 const DS=["moons","circles","xor","spirals_loose","spirals_medium","spirals_tight","stripes","checker_fine"];
 const PRETTY={moons:"Moons",circles:"Circles",xor:"XOR",spirals_loose:"Spirals loose",spirals_medium:"Spirals medium",spirals_tight:"Spirals tight",stripes:"Stripes",checker_fine:"Checkerboard"};
 const NS=[10,30,60,200];
-const MET={accuracy:["Accuracy","higher is better"],log_loss:["Log loss","lower is better"],jump_share:["Jump share","sharpness: share of the change that happens in abrupt steps"],axis_alignment:["Axis alignment","how closely the boundary follows the x and y axes, as trees do"],far_field_confidence:["Far-field confidence","how sure the model stays far outside the data"],transition_width:["Transition width","width of the uncertain zone between classes, in grid cells"]};
-const st={ds:"spirals_medium",vr:"clean",n:60,a:"tabpfn_v35",b:"gp",pts:true,met:"jump_share",mx:"axis_alignment",my:"jump_share",hide:new Set()};
+const st={lens:"surface",probe:{c:8,r:91,pin:true},ds:"spirals_medium",vr:"clean",n:60,a:"tabpfn_v35",b:"gp",pts:true,lv:"tabpfn_v35"};
+{const q=params();if(DS.includes(q.ds))st.ds=q.ds;if(["clean","rot45"].includes(q.vr))st.vr=q.vr;if(NS.includes(+q.n))st.n=+q.n;
+ if(ORDER.includes(q.a))st.a=q.a;if(ORDER.includes(q.b)&&q.b!==st.a)st.b=q.b;if(["tabpfn_v35","tabpfn_v2"].includes(q.lv))st.lv=q.lv;
+ if(["surface","steep","direction"].includes(q.lens))st.lens=q.lens;st.ev=q.ev;if(st.a.startsWith("tabpfn")&&!q.lv)st.lv=st.a}
+function syncURL(){const q=new URLSearchParams({ds:st.ds,vr:st.vr,n:st.n,a:st.a,b:st.b,lv:st.lv,lens:st.lens});if(st.ev)q.set("ev",st.ev);history.replaceState(null,"",`?${q}${location.hash}`)}
 let S,M,pC,dC,syncs=[];const C=new Map();
 const decode=b=>Float32Array.from(atob(b),c=>c.charCodeAt(0)/255);
 // Surfaces come straight from the files scripts/export_interface.py writes for the original explorer.
@@ -130,24 +101,105 @@ function paint(el,vals,color,opts){
 }
 
 async function render(){
-  syncs.forEach(f=>f());
+  syncs.forEach(f=>f());st.pos=NS.indexOf(st.n);showN(st.n,false);
   $("selA").value=st.a;$("selB").value=st.b;$("tPts").setAttribute("aria-pressed",st.pts);$("tPts").textContent=st.pts?"Shown":"Hidden";
   for(const[id,m]of[["vA",st.a],["vB",st.b]])$(id).style.borderColor=mc(m);
   const[ga,gb,pp]=await Promise.all([grid(st.ds,st.vr,st.n,st.a),grid(st.ds,st.vr,st.n,st.b),points(st.ds,st.vr)]);
   const pts={x:pp.x,y:pp.y,lab:pp.label,n:st.n,hw:ga.hw};
   $("tA").innerHTML=`<span class="sw" style="background:${mc(st.a)}"></span>${esc(LABEL[st.a])}`;
   $("tB").innerHTML=`<span class="sw" style="background:${mc(st.b)}"></span>${esc(LABEL[st.b])}`;
-  paint($("vA"),ga.p,pC,{lines:[{v:ga.p}],pts:st.pts&&pts});
-  paint($("vB"),gb.p,pC,{lines:[{v:gb.p,d:"5 4"}],pts:st.pts&&pts});
+  const la=lens(ga.p,st.a),lb=lens(gb.p,st.b);
+  paint($("vA"),la.v,la.col,{lines:[{v:ga.p}],pts:st.pts&&pts});
+  paint($("vB"),lb.v,lb.col,{lines:[{v:gb.p,d:"5 4"}],pts:st.pts&&pts});
+  lensNote(la,lb);curPts=pts;
   const diff=ga.p.map((v,i)=>Math.abs(v-gb.p[i])),md=d3.mean(diff);
   paint($("vD"),diff,dC,{lines:[{v:ga.p,c:mc(st.a),w:2.2},{v:gb.p,c:mc(st.b),w:2.2,d:"5 4"}]});
   $("mD").textContent=`mean ${md.toFixed(3)}`;
-  findings(md);dumbbell();bias();line();rank();thumbs(pts);
+  findings(md);like(pts);probe();syncURL();
+}
+// Feature: see how each measure is computed. Same formulas as src/tabbias/metrics.py, applied to the 100 x 100
+// seed-0 grid shown here (the reported values are 10-seed means on 200 x 200 grids, so they differ slightly).
+const R=100,TAU=.05*(200-1)/(R-1),EPS=1e-3*(200-1)/(R-1);
+function cells(p){const mag=new Float32Array(R*R),l1=new Float32Array(R*R);
+  for(let r=0;r<R-1;r++)for(let c=0;c<R-1;c++){const i=r*R+c,dx=p[i+1]-p[i],dy=p[i+R]-p[i];mag[i]=Math.hypot(dx,dy);l1[i]=Math.abs(dx)+Math.abs(dy)}return{mag,l1}}
+function lens(p,mo){
+  if(st.lens==="surface")return{v:p,col:pC,mo};
+  // Colour each cell, then fade it by how much the surface changes there, so flat regions stay quiet.
+  const{mag,l1}=cells(p),mid=resolve("--mid"),soft=resolve("--soft"),mcol=resolve(mc(mo)),N=R*R,cols=new Array(N),idx=Float32Array.from({length:N},(_,i)=>i);
+  const w=i=>Math.min(1,mag[i]/TAU);
+  if(st.lens==="steep"){let tot=0,stp=0;
+    for(let i=0;i<N;i++){tot+=mag[i];if(mag[i]>TAU){stp+=mag[i];cols[i]=mcol}else cols[i]=d3.interpolateLab(mid,soft)(.7*w(i))}
+    return{v:idx,col:i=>cols[i],mo,val:tot?stp/tot:null,k:"jump_share"}}
+  const dir=d3.scaleLinear([0,.5,1],[resolve("--gp"),d3.interpolateLab(mid,soft)(.5),resolve("--rf")]).interpolate(d3.interpolateLab);let s2=0,s1=0;
+  for(let i=0;i<N;i++){if(l1[i]>EPS){s2+=mag[i];s1+=l1[i];cols[i]=d3.interpolateLab(mid,dir((mag[i]/l1[i]-Math.SQRT1_2)/(1-Math.SQRT1_2)))(w(i))}else cols[i]=mid}
+  return{v:idx,col:i=>cols[i],mo,val:s1?s2/s1:null,k:"axis_alignment"}}
+function lensNote(la,lb){
+  const key=$("keyA"),ms=v=>v==null?"n/a":v.toFixed(2);
+  if(st.lens==="surface"){key.innerHTML=`<span>class 0</span><i id="kP"></i><span>class 1</span>`;palettes();$("lensNote").innerHTML="";return}
+  const ref=mo=>mean(mo,st.ds)?.m[la.k],nm=la.k==="jump_share"?"Jump share":"Axis alignment";
+  if(st.lens==="steep")key.innerHTML=`<span><span class="sw" style="background:var(--soft);border-radius:0"></span>gentle change (darker = more)</span><span><span class="sw" style="background:${mc(st.a)};border-radius:0"></span>steep cell</span>`;
+  else key.innerHTML=`<span>diagonal</span><i style="background:linear-gradient(90deg,var(--gp),var(--soft),var(--rf))"></i><span>along x or y</span><span>· faint = little change</span>`;
+  $("lensNote").innerHTML=(st.lens==="steep"
+    ?`<b>Sharpness</b> (jump share): coloured cells are where the prediction flips abruptly, grey cells where it changes gently. The score is the share of all change that happens in coloured cells, from 0 (smooth) to 1 (step).`
+    :`<b>Direction</b> (axis alignment): orange where the prediction changes along x or y, as tree models do; teal where it changes diagonally. The score is 1 for a boxy boundary and about 0.79 for a freely curving one.`)+
+    ` <b style="color:${mc(st.a)}">${esc(LABEL[st.a])}</b> ${ms(ref(st.a))} vs. <b style="color:${mc(st.b)}">${esc(LABEL[st.b])}</b> ${ms(ref(st.b))} <span class="note">(mean of 10 seeds; this picture alone: ${ms(la.val)} and ${ms(lb.val)})</span>`;
+}
+// Feature: ask all nine models about one point of the plane. Hover to move, click to pin.
+let curPts=null;
+function probeAt(e,el){const b=el.getBoundingClientRect(),c=Math.max(0,Math.min(R-1,Math.floor((e.clientX-b.left)/b.width*R))),r=Math.max(0,Math.min(R-1,R-1-Math.floor((e.clientY-b.top)/b.height*R)));return{c,r}}
+for(const id of["vA","vB","vD"]){const el=$(id);el.style.cursor="crosshair";
+  el.addEventListener("mousemove",e=>{if(st.probe.pin)return;Object.assign(st.probe,probeAt(e,el));probe()});
+  el.addEventListener("click",e=>{const q=probeAt(e,el);st.probe=st.probe.pin&&st.probe.c===q.c&&st.probe.r===q.r?{...q,pin:false}:{...q,pin:true};probe()})}
+let prTok=0;
+async function probe(){
+  const tok=++prTok,{c,r,pin}=st.probe,gs=await Promise.all(ORDER.map(m=>grid(st.ds,st.vr,st.n,m)));if(tok!==prTok)return;
+  for(const id of["vA","vB","vD"]){const svg=d3.select(`#${id} svg`);svg.selectAll(".pr").remove();
+    svg.append("circle").attr("class","pr").attr("cx",c+.5).attr("cy",R-1-r+.5).attr("r",3.2).attr("fill","none").attr("stroke","var(--ink)").attr("stroke-width",pin?2.5:1.5).attr("vector-effect","non-scaling-stroke");
+    svg.append("circle").attr("class","pr").attr("cx",c+.5).attr("cy",R-1-r+.5).attr("r",1).attr("fill","var(--ink)")}
+  const hw=gs[0].hw,x=-hw+(c+.5)*2*hw/R,y=-hw+(r+.5)*2*hw/R;
+  let near=Infinity;if(curPts)for(let i=0;i<Math.min(curPts.n,curPts.x.length);i++)near=Math.min(near,Math.hypot(curPts.x[i]-x,curPts.y[i]-y));
+  const rows=ORDER.map((m,j)=>({m,p:gs[j].p[r*R+c]})),cl=rows.filter(d=>!d.m.startsWith("tabpfn")),spread=d3.max(cl,d=>d.p)-d3.min(cl,d=>d.p);
+  // "Far from the data": more than 3x the typical gap between neighbouring training points.
+  const m=Math.min(curPts?.n||0,curPts?.x.length||0),gap=d3.median(d3.range(m),i=>d3.min(d3.range(m),j=>j===i?Infinity:Math.hypot(curPts.x[i]-curPts.x[j],curPts.y[i]-curPts.y[j])))||hw/4,typ=3*gap;
+  $("prNote").innerHTML=`${pin?"Click any panel to move the point.":"Following your pointer; click to pin."} This point is ${near>typ?"<b>far from the training data</b>, so each model's built-in assumptions decide the answer":"close to the training data"}. The seven classic models disagree by up to <b>${spread.toFixed(2)}</b> here.`;
+  const el=$("chProbe"),rh=26,[svg,W]=svgIn(el,rows.length*rh+30),lw=130,xs=d3.scaleLinear([0,1],[lw,W-46]);
+  svg.append("g").attr("transform",`translate(0,${rows.length*rh+6})`).call(d3.axisBottom(xs).ticks(5).tickFormat(d=>d===0?"0 · class 0":d===1?"1 · class 1":d)).call(axisStyle);
+  svg.append("rect").attr("x",xs(0)).attr("y",0).attr("width",xs(1)-xs(0)).attr("height",rows.length*rh).attr("fill","url(#prg)").attr("opacity",.35);
+  const gr=svg.append("defs").append("linearGradient").attr("id","prg");d3.range(0,1.01,.1).forEach(t=>gr.append("stop").attr("offset",t).attr("stop-color",pC(t)));
+  svg.append("line").attr("x1",xs(.5)).attr("x2",xs(.5)).attr("y1",0).attr("y2",rows.length*rh).attr("stroke","var(--ink)").attr("stroke-dasharray","3 3");
+  rows.forEach((d,i)=>{const y0=i*rh+rh/2,g=svg.append("g").style("cursor","pointer").on("click",()=>{if(d.m===st.b)return;st.a=d.m;render()});
+    g.append("text").attr("y",y0+4).style("font-weight",d.m.startsWith("tabpfn")||d.m===st.a||d.m===st.b?700:400).text(LABEL[d.m]);
+    g.append("line").attr("x1",xs(.5)).attr("x2",xs(d.p)).attr("y1",y0).attr("y2",y0).attr("stroke",mc(d.m)).attr("stroke-width",3);
+    g.append("circle").attr("cx",xs(d.p)).attr("cy",y0).attr("r",d.m.startsWith("tabpfn")?8:6.5).attr("fill",mc(d.m)).attr("stroke","var(--bg)").attr("stroke-width",2);
+    g.append("text").attr("x",W-40).attr("y",y0+4).attr("class","soft").style("font-variant-numeric","tabular-nums").text(d.p.toFixed(2))});
+}
+// Which classic model TabPFN acts like at each point. Only spots where the classic models split on the class
+// (some above 0.5, some below) are coloured, since elsewhere the "closest" model would be arbitrary.
+let likeTok=0,lastPts;
+async function like(pts){
+  pts=pts||lastPts;lastPts=pts;
+  const tok=++likeTok,T=st.lv,[gt,...gs]=await Promise.all([grid(st.ds,st.vr,st.n,T),...CLASSIC.map(m=>grid(st.ds,st.vr,st.n,m))]);
+  if(tok!==likeTok)return;
+  const N=gt.p.length,near=new Float32Array(N),cnt=new Array(CLASSIC.length).fill(0);let nc=0,far=0;
+  for(let i=0;i<N;i++){let bj=0,bd=2,lo=1,hi=0;for(let j=0;j<gs.length;j++){const v=gs[j].p[i],d=Math.abs(gt.p[i]-v);if(v<lo)lo=v;if(v>hi)hi=v;if(d<bd){bd=d;bj=j}}
+    if(bd>.2)far++;if(lo<.5&&hi>=.5){near[i]=bj;cnt[bj]++;nc++}else near[i]=-1}
+  const cols=CLASSIC.map(m=>resolve(mc(m))),agreeC=d3.interpolateLab(resolve("--mid"),resolve("--soft"))(.25);
+  paint($("vLk"),near,v=>v<0?agreeC:cols[v],{lines:[{v:gt.p,c:"var(--ink)",w:2.2}],pts:st.pts&&pts});
+  $("vLk").style.borderColor=mc(T);
+  const rows=CLASSIC.map((m,j)=>({m,s:nc?cnt[j]/nc:0})).sort((a,b)=>b.s-a.s);
+  $("lkTop").innerHTML=`Here, ${esc(LABEL[T])} acts most like <span style="color:${mc(rows[0].m)}">${esc(LABEL[rows[0].m])}</span>`;
+  $("lgLk").innerHTML=`<span><span class="sw" style="background:${agreeC};border-radius:0"></span>all agree</span><span>— TabPFN's boundary</span>`;
+  const rh=28,[svg,W]=svgIn($("chLk"),rows.length*rh+4),lw=126,x=d3.scaleLinear([0,1],[lw,W-50]);
+  rows.forEach((r,i)=>{const y=i*rh,g=svg.append("g").style("cursor","pointer").on("click",()=>{st.a=T;st.b=r.m;render();document.querySelector(".controls").scrollIntoView({behavior:"smooth"})});
+    g.append("text").attr("y",y+18).style("font-weight",i===0?700:400).text(LABEL[r.m]);
+    g.append("rect").attr("x",lw).attr("y",y+5).attr("height",rh-10).attr("width",Math.max(2,x(r.s)-lw)).attr("fill",mc(r.m));
+    g.append("text").attr("x",x(r.s)+6).attr("y",y+18).attr("class","soft").style("font-variant-numeric","tabular-nums").text((100*r.s).toFixed(0)+"%")});
+  $("lkNote").innerHTML=`Share of the contested area each model wins. TabPFN is far (more than 0.2) from <i>every</i> classic model on only <b>${(100*far/N).toFixed(1)}%</b> of this plane: its learned bias is mostly a patchwork of familiar ones. <span class="note">Click a bar to compare the two above.</span>`;
 }
 
 function findings(md){
   const A=mean(st.a,st.ds),B=mean(st.b,st.ds),la=`<b style="color:${mc(st.a)}">${esc(LABEL[st.a])}</b>`,lb=`<b style="color:${mc(st.b)}">${esc(LABEL[st.b])}</b>`,out=[];
-  $("fTitle").textContent=`${PRETTY[st.ds]}, ${st.vr==="rot45"?"rotated 45°":"clean"}, n = ${st.n}`;
+  $("fTitle").textContent=`In numbers: ${PRETTY[st.ds]}, n = ${st.n} (mean of 10 seeds)`;
   if(!A||!B){$("finds").innerHTML="<li>No runs recorded for this combination.</li>";return}
   const cmp=(k,hi,lo,same,tol)=>{const a=A.m[k],b=B.m[k];if(a==null||b==null)return;const d=a-b;
     out.push(Math.abs(d)<tol?`${la} and ${lb} ${same} (${fmt(a)} vs. ${fmt(b)}).`:`${la} ${d>0?hi:lo} ${lb} (${fmt(a)} vs. ${fmt(b)}).`)};
@@ -155,94 +207,39 @@ function findings(md){
   cmp("jump_share","draws a sharper boundary than","draws a smoother boundary than","are about equally sharp",.03);
   cmp("axis_alignment","follows the axes more than","follows the axes less than","are about equally axis-aligned",.03);
   cmp("far_field_confidence","is more confident far from the data than","is more cautious far from the data than","are about equally confident far from the data",.03);
-  out.push(`On seed 0 their probabilities differ by ${md.toFixed(3)} on average${md>.2?": clearly different surfaces":md<.06?": nearly the same surface":""}.`);
   const best=d3.greatest(ORDER.map(m=>[m,mean(m,st.ds)?.m.accuracy]).filter(d=>d[1]!=null),d=>d[1]);
   if(best)out.push(`Most accurate of all nine here: <b style="color:${mc(best[0])}">${esc(LABEL[best[0]])}</b> (${best[1].toFixed(3)}).`);
-  out.push(`<span class="note">Means over ${A.k} and ${B.k} seeds.</span>`);
   $("finds").innerHTML=out.map(s=>`<li>${s}</li>`).join("");
 }
 
-const KEYS=["accuracy","jump_share","axis_alignment","far_field_confidence","log_loss"];
-function dumbbell(){
-  $("lgAB").innerHTML=[st.a,st.b].map(m=>`<span><span class="sw" style="background:${mc(m)}"></span>${esc(LABEL[m])}</span>`).join("");
-  const A=mean(st.a,st.ds),B=mean(st.b,st.ds),rh=36,[svg,W]=svgIn($("chDb"),KEYS.length*rh+28),lw=W<420?120:150;
-  const x=d3.scaleLinear([0,Math.max(1,...KEYS.flatMap(k=>[A?.m[k]||0,B?.m[k]||0]))],[lw,W-50]).nice();
-  svg.append("g").attr("transform",`translate(0,${KEYS.length*rh+6})`).call(d3.axisBottom(x).ticks(W<420?3:5).tickSizeOuter(0)).call(axisStyle);
-  KEYS.forEach((k,i)=>{const y=i*rh+14,a=A?.m[k],b=B?.m[k],g=svg.append("g");
-    g.append("text").attr("y",y+4).text(MET[k][0]);
-    g.append("line").attr("x1",lw).attr("x2",W-50).attr("y1",y).attr("y2",y).attr("stroke","var(--line)");
-    if(a==null||b==null)return;
-    g.append("line").attr("x1",x(a)).attr("x2",x(b)).attr("y1",y).attr("y2",y).attr("stroke","var(--soft)").attr("stroke-width",3);
-    for(const[v,m]of[[b,st.b],[a,st.a]])g.append("circle").attr("cx",x(v)).attr("cy",y).attr("r",8).attr("fill",mc(m)).attr("stroke","var(--bg)").attr("stroke-width",2);
-    g.append("text").attr("x",W-44).attr("y",y+4).attr("class","soft").style("font-variant-numeric","tabular-nums").text((a-b>=0?"+":"−")+Math.abs(a-b).toFixed(2));
-  });
-}
 
-function bias(){
-  const kx=st.mx,ky=st.my,pts=[];
-  for(const mo of ORDER)for(const ds of DS){const r=mean(mo,ds);if(r&&r.m[kx]!=null&&r.m[ky]!=null)pts.push({mo,ds,x:r.m[kx],y:r.m[ky]})}
-  d3.select("#lgMap").selectAll("button").data(ORDER).join("button").attr("type","button").attr("aria-pressed",d=>!st.hide.has(d))
-    .html(d=>`<span class="sw" style="background:${mc(d)}"></span>${esc(LABEL[d])}`).on("click",(e,d)=>{st.hide.has(d)?st.hide.delete(d):st.hide.add(d);bias()});
-  const el=$("chMap"),W=el.clientWidth,H=Math.max(300,Math.min(460,W*.48)),m={l:52,r:16,t:12,b:40},[svg]=svgIn(el,H);
-  const x=d3.scaleLinear(d3.extent(pts,d=>d.x),[m.l,W-m.r]).nice(),y=d3.scaleLinear(d3.extent(pts,d=>d.y),[H-m.b,m.t]).nice();
-  svg.append("g").attr("transform",`translate(0,${H-m.b})`).call(d3.axisBottom(x).ticks(W<500?4:8).tickSize(-(H-m.t-m.b))).call(axisStyle);
-  svg.append("g").attr("transform",`translate(${m.l},0)`).call(d3.axisLeft(y).ticks(6).tickSize(-(W-m.l-m.r))).call(axisStyle);
-  svg.append("text").attr("x",W-m.r).attr("y",H-6).attr("text-anchor","end").attr("class","soft").text(MET[kx][0]+" →");
-  svg.append("text").attr("x",m.l+6).attr("y",m.t+12).attr("class","soft lab").text("↑ "+MET[ky][0]);
-  const vis=pts.filter(d=>!st.hide.has(d.mo)),hulls=svg.append("g");
-  for(const mo of ORDER.filter(mo=>!st.hide.has(mo)&&mo.startsWith("tabpfn"))){const h=d3.polygonHull(vis.filter(d=>d.mo===mo).map(d=>[x(d.x),y(d.y)]));
-    if(h)hulls.append("path").attr("d","M"+h.join("L")+"Z").attr("fill",mc(mo)).attr("fill-opacity",.1).attr("stroke",mc(mo)).attr("stroke-opacity",.5).attr("stroke-linejoin","round")}
-  const dots=svg.append("g").selectAll("circle").data(vis).join("circle").attr("cx",d=>x(d.x)).attr("cy",d=>y(d.y))
-    .attr("r",d=>d.mo.startsWith("tabpfn")?8:6).attr("fill",d=>mc(d.mo)).attr("stroke",d=>d.ds===st.ds?"var(--ink)":"var(--bg)").attr("stroke-width",d=>d.ds===st.ds?2.5:1.5).style("cursor","pointer")
-    .on("mouseenter",(e,d)=>{dots.attr("opacity",o=>o.mo===d.mo?1:.15);showTip(e,`<b>${esc(LABEL[d.mo])}</b>${esc(PRETTY[d.ds])}, n=${st.n}<br>${MET[kx][0]} ${fmt(d.x)} · ${MET[ky][0]} ${fmt(d.y)}`)})
-    .on("mousemove",(e,d)=>showTip(e,`<b>${esc(LABEL[d.mo])}</b>${esc(PRETTY[d.ds])}, n=${st.n}<br>${MET[kx][0]} ${fmt(d.x)} · ${MET[ky][0]} ${fmt(d.y)}`))
-    .on("mouseleave",()=>{dots.attr("opacity",1);hideTip()})
-    .on("click",(e,d)=>{if(d.mo!==st.b)st.a=d.mo;st.ds=d.ds;render();document.querySelector(".controls").scrollIntoView({behavior:"smooth"})});
-  svg.append("g").selectAll("text").data(vis.filter(d=>d.ds===st.ds)).join("text").attr("class","lab").attr("x",d=>x(d.x)+10).attr("y",d=>y(d.y)+4).style("font-size","12px").style("fill",d=>mc(d.mo)).style("font-weight",600).text(d=>LABEL[d.mo]);
+// Smooth "Grow n". Only n = 10, 30, 60 and 200 were fitted; while growing, the picture blends the two nearest fits
+// and the (nested) training points appear one at a time. It always comes to rest on a real fit.
+function showN(n,blend){$("nBlend").textContent=blend?`growing… n ≈ ${n}`:""}
+let blendTok=0;
+async function blendAt(pos){
+  st.pos=pos;const k=Math.min(2,Math.floor(pos)),t=pos-k,tok=++blendTok;
+  if(t<1e-3||t>1-1e-3){const n=NS[Math.round(pos)];if(n!==st.n||!blending){st.n=n;await render()}return}
+  const nn=Math.round(Math.exp(Math.log(NS[k])+t*(Math.log(NS[k+1])-Math.log(NS[k]))));
+  showN(nn,true);
+  const[a0,a1,b0,b1,pp]=await Promise.all([grid(st.ds,st.vr,NS[k],st.a),grid(st.ds,st.vr,NS[k+1],st.a),grid(st.ds,st.vr,NS[k],st.b),grid(st.ds,st.vr,NS[k+1],st.b),points(st.ds,st.vr)]);
+  if(tok!==blendTok)return;
+  const mix=(u,v)=>u.p.map((x,i)=>x+t*(v.p[i]-x)),pa=mix(a0,a1),pb=mix(b0,b1),pts={x:pp.x,y:pp.y,lab:pp.label,n:nn,hw:a0.hw};
+  const la=lens(pa,st.a),lb=lens(pb,st.b);
+  paint($("vA"),la.v,la.col,{lines:[{v:pa}],pts:st.pts&&pts});
+  paint($("vB"),lb.v,lb.col,{lines:[{v:pb,d:"5 4"}],pts:st.pts&&pts});
+  const diff=pa.map((v,i)=>Math.abs(v-pb[i]));
+  paint($("vD"),diff,dC,{lines:[{v:pa,c:mc(st.a),w:2.2},{v:pb,c:mc(st.b),w:2.2,d:"5 4"}]});
+  $("mD").textContent=`mean ${d3.mean(diff).toFixed(3)}`;
 }
-
-function line(){
-  const k=st.met,el=$("chLine"),W=el.clientWidth,H=Math.max(240,Math.min(340,W*.6)),m={l:46,r:118,t:10,b:28},[svg]=svgIn(el,H);
-  $("metNote").textContent=`${MET[k][0]}: ${MET[k][1]}. ${PRETTY[st.ds]}, mean over seeds. Hover a line to pick it out.`;
-  const ser=ORDER.map(mo=>({mo,v:NS.map(n=>({n,y:mean(mo,st.ds,n)?.m[k]})).filter(d=>d.y!=null)}));
-  const x=d3.scalePoint(NS,[m.l,W-m.r]).padding(.1),y=d3.scaleLinear(d3.extent(ser.flatMap(s=>s.v.map(d=>d.y))),[H-m.b,m.t]).nice();
-  svg.append("g").attr("transform",`translate(0,${H-m.b})`).call(d3.axisBottom(x).tickFormat(d=>"n="+d).tickSizeOuter(0)).call(axisStyle);
-  svg.append("g").attr("transform",`translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickSize(-(W-m.l-m.r))).call(axisStyle);
-  svg.append("line").attr("x1",x(st.n)).attr("x2",x(st.n)).attr("y1",m.t).attr("y2",H-m.b).attr("stroke","var(--ink)").attr("stroke-dasharray","3 3");
-  const ln=d3.line().x(d=>x(d.n)).y(d=>y(d.y)),bold=mo=>mo===st.a||mo===st.b;
-  const gs=svg.append("g").selectAll("g").data([...ser.filter(s=>!bold(s.mo)),...ser.filter(s=>bold(s.mo))]).join("g");
-  gs.append("path").attr("d",s=>ln(s.v)).attr("fill","none").attr("stroke",s=>mc(s.mo)).attr("stroke-width",s=>bold(s.mo)?4:2).attr("stroke-opacity",s=>bold(s.mo)?1:.55);
-  gs.selectAll("circle").data(s=>s.v.map(d=>({...d,mo:s.mo}))).join("circle").attr("cx",d=>x(d.n)).attr("cy",d=>y(d.y)).attr("r",d=>bold(d.mo)?5:3).attr("fill",d=>mc(d.mo));
-  const ends=ser.filter(s=>s.v.length).map(s=>({mo:s.mo,y:y(s.v[s.v.length-1].y)})).sort((a,b)=>a.y-b.y);
-  for(let i=1;i<ends.length;i++)ends[i].y=Math.max(ends[i].y,ends[i-1].y+14);
-  gs.on("mouseenter",(e,s)=>{gs.attr("opacity",o=>o.mo===s.mo?1:.12)}).on("mouseleave",()=>gs.attr("opacity",1));
-  svg.append("g").selectAll("text").data(ends).join("text").attr("class","lab").attr("x",W-m.r+8).attr("y",d=>d.y+4).style("font-size","12px").style("fill",d=>mc(d.mo)).style("font-weight",d=>bold(d.mo)?700:500).text(d=>LABEL[d.mo]);
-}
-
-function rank(){
-  const k=st.met,rows=ORDER.map(mo=>({mo,v:mean(mo,st.ds)?.m[k]})).filter(d=>d.v!=null).sort((a,b)=>b.v-a.v);
-  $("rankNote").textContent=`${MET[k][0]} on ${PRETTY[st.ds]} at n = ${st.n}. Click a bar to make it model A.`;
-  const rh=30,[svg,W]=svgIn($("chRank"),rows.length*rh+4),lw=126,x=d3.scaleLinear([0,d3.max(rows,d=>d.v)||1],[lw,W-52]);
-  rows.forEach((d,i)=>{const y=i*rh,g=svg.append("g").style("cursor","pointer").on("click",()=>{if(d.mo!==st.b){st.a=d.mo;render()}});
-    g.append("text").attr("y",y+19).style("font-weight",d.mo===st.a||d.mo===st.b?700:400).text(LABEL[d.mo]);
-    g.append("rect").attr("x",lw).attr("y",y+5).attr("height",rh-10).attr("width",Math.max(2,x(d.v)-lw)).attr("fill",mc(d.mo)).attr("opacity",d.mo===st.a||d.mo===st.b?1:.6);
-    g.append("text").attr("x",x(d.v)+6).attr("y",y+19).attr("class","soft").style("font-variant-numeric","tabular-nums").text(fmt(d.v))});
-}
-
-function thumbs(pts){
-  const sel=d3.select("#thumbs").selectAll("button").data(ORDER,d=>d).join(e=>{const b=e.append("button").attr("class","thumb").attr("type","button");b.append("div").attr("class","sq");const t=b.append("div");t.append("span");t.append("span");return b});
-  sel.on("click",(e,d)=>{if(e.shiftKey){if(d!==st.a)st.b=d}else if(d!==st.b)st.a=d;render()});
-  sel.each(function(d){const node=this,me=mean(d,st.ds),key=`${st.ds}|${st.vr}|${st.n}|${st.pts}`;node.dataset.key=key;
-    node.firstChild.style.borderColor=d===st.a||d===st.b?mc(d):"var(--line)";
-    const s=node.lastChild.children;s[0].innerHTML=`<span class="sw" style="background:${mc(d)}"></span>${esc(LABEL[d])}`;s[1].textContent=me?me.m.accuracy.toFixed(2):"";
-    grid(st.ds,st.vr,st.n,d).then(g=>{if(node.dataset.key===key)paint(node.firstChild,g.p,pC,{lines:[{v:g.p,w:1.2}],pts:st.pts&&{...pts,hw:g.hw}})}).catch(()=>{})});
-}
-
-let timer=null;
+let blending=false,raf=null;
+function glide(to,ms,done){cancelAnimationFrame(raf);const from=st.pos,t0=performance.now();blending=true;
+  const step=now=>{const u=Math.min(1,(now-t0)/ms);blendAt(from+(to-from)*u);if(u<1)raf=requestAnimationFrame(step);else{blending=false;raf=null;const n=NS[Math.round(to)];st.n=n;render();done&&done()}};
+  raf=requestAnimationFrame(step)}
 function play(){
-  if(timer){clearInterval(timer);timer=null;$("play").textContent="▶ Grow n";return}
-  $("play").textContent="❚❚ Pause";st.n=NS[0];render();let i=0;
-  timer=setInterval(()=>{i++;if(i>=NS.length){clearInterval(timer);timer=null;$("play").textContent="▶ Grow n";return}st.n=NS[i];render()},1300);
+  if(raf){cancelAnimationFrame(raf);raf=null;blending=false;$("play").textContent="▶ Grow n";glide(Math.round(st.pos),250);return}
+  if(st.pos>=3)st.pos=0;$("play").textContent="❚❚ Pause";
+  glide(3,(3-st.pos)*2600,()=>{$("play").textContent="▶ Grow n"});
 }
 
 d3.json("data/summary.json").then(s=>{
@@ -250,17 +247,20 @@ d3.json("data/summary.json").then(s=>{
   for(const r of s.summary){const[mo,ds,vr,n,k,...v]=r;const m={};s.metrics.forEach((key,i)=>m[key]=v[i]);M.set(`${mo}|${ds}|${vr}|${n}`,{k,m})}
   const tab=(s.runs.tabpfn_v2||0)+(s.runs.tabpfn_v35||0),cls=d3.sum(Object.entries(s.runs).filter(([k])=>!k.startsWith("tabpfn")),d=>d[1]);
   $("stats").innerHTML=[[tab.toLocaleString(),"TabPFN runs, v2 and 3.5"],[cls.toLocaleString(),"classic-model runs, 7 models"],["8","2D datasets, clean and rotated"],["10 → 200","training points per problem"]].map(([b,t])=>`<div><b>${b}</b>${t}</div>`).join("");
-  $("prov").textContent=`Committed files only: surfaces from interface/data/seed0 (seed 0); means from results/metrics/classic_synth.csv and tabpfn_synth.csv (${tab.toLocaleString()} TabPFN runs; the rest of the 2,560 finished Dec 1 and are not merged yet). Kiet Nguyen and Nhan Doan, NYU DS-GA 3001, fall 2026.`;
+  $("prov").textContent=`Pictures: one random seed. Numbers: mean of 10 seeds, from results/metrics in the project repo (${tab.toLocaleString()} TabPFN runs merged so far). Kiet Nguyen and Nhan Doan, NYU DS-GA 3001, fall 2026.`;
+  const stop=()=>{if(raf){cancelAnimationFrame(raf);raf=null;blending=false;$("play").textContent="▶ Grow n"}};
   syncs=[chips("cDs",DS,()=>st.ds,d=>{st.ds=d;render()},d=>PRETTY[d]),chips("cVr",["clean","rot45"],()=>st.vr,d=>{st.vr=d;render()},d=>d==="clean"?"Clean":"Rotated 45°"),
-    chips("cN",NS,()=>st.n,d=>{st.n=d;render()},d=>String(d)),chips("cMet",Object.keys(MET),()=>st.met,d=>{st.met=d;line();rank();syncs.forEach(f=>f())},d=>MET[d][0])];
+    chips("cN",NS,()=>st.n,d=>{stop();st.n=d;render()},d=>String(d))];
   for(const id of["selA","selB"])d3.select("#"+id).selectAll("option").data(ORDER).join("option").attr("value",d=>d).text(d=>LABEL[d]);
-  for(const[id,key]of[["selX","mx"],["selY","my"]])d3.select("#"+id).selectAll("option").data(Object.keys(MET)).join("option").attr("value",d=>d).text(d=>MET[d][0]).property("selected",d=>d===st[key]);
   $("selA").onchange=e=>{const v=e.target.value;if(v===st.b)st.b=st.a;st.a=v;render()};
   $("selB").onchange=e=>{const v=e.target.value;if(v===st.a)st.a=st.b;st.b=v;render()};
-  $("selX").onchange=e=>{st.mx=e.target.value;bias()};$("selY").onchange=e=>{st.my=e.target.value;bias()};
   $("tPts").onclick=()=>{st.pts=!st.pts;render()};$("play").onclick=play;
+
+  $("copy").onclick=()=>{syncURL();navigator.clipboard?.writeText(location.href).then(()=>{$("copy").textContent="Copied";setTimeout(()=>$("copy").textContent="Copy link",1400)})};
+  syncs.push(chips("cLens",["surface","steep","direction"],()=>st.lens,d=>{st.lens=d;render()},d=>({surface:"Prediction",steep:"Sharpness",direction:"Direction"})[d]),chips("cLv",["tabpfn_v35","tabpfn_v2"],()=>st.lv,d=>{st.lv=d;render()},d=>`<span class="sw" style="background:${mc(d)}"></span>${LABEL[d]}`));
+  if(st.ev)banner($("evBanner"),st.ev);
   palettes();render();
-  onResize(()=>{dumbbell();bias();line();rank()});onTheme(()=>{palettes();render()});
+  onResize(()=>{like();probe()});onTheme(()=>{palettes();render()});
 }).catch(e=>{$("finds").innerHTML=`<li>Could not load the data files (${esc(e.message)}).</li>`});
 }
 </script>
