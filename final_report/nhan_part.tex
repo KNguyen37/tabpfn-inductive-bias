@@ -1,0 +1,162 @@
+% Nhan's part of the paper: the TabPFN Bias Explorer and its real-data views.
+% For the IEEE VIS (VGTC/TVCG) template. \input{final_report/nhan_part} from the main .tex,
+% copy final_report/img/ next to it, and add nhan_refs.bib to \bibliography{...}.
+% Section numbers, figure numbers and citations are set by the main document.
+
+\section{The Explorer}
+\label{sec:explorer}
+Benchmarks tell us \emph{whether} TabPFN wins, not \emph{how} it behaves where the data run out.
+Its inductive bias was learned in pretraining rather than designed, so it must be measured from the outside.
+The TabPFN Bias Explorer, a public D3 website, lets a reader see those measurements, inspect how they are made,
+and check our claims. Its goals are to (G1) show TabPFN's whole surface next to designed reference models fit on the same points,
+(G2) make every metric visible, (G3) describe the learned bias in terms of designed ones, (G4) link every claim to
+its evidence, and (G5) carry the questions to real tables.
+
+The site compares nine models: TabPFN v2 and 3.5, and seven classic models covering the main families of designed
+bias (logistic regression, $k$-nearest neighbours, random forest, gradient boosting, a support vector machine,
+a small neural network and a Gaussian process). On the synthetic side there are eight 2D shapes (moons, circles,
+XOR, three spirals of increasing tightness, stripes and a fine checkerboard), each also rotated by 45\textdegree,
+trained with 10, 30, 60 and 200 points and ten random samples each. TabPFN cannot run in a browser and the licence
+of version 3.5 does not allow it to be offered as a service, so all predictions were computed in advance.
+The site ships every model's surface for seed 0 (576 grids, downsampled from $200\times200$ to $100\times100$) and the
+10-seed metric means for all 2,215 TabPFN and 8,960 classic runs.
+Metrics shown for a surface are recomputed in the browser with the same formulas as our analysis.
+
+\subsection{Compare two models and probe a point}
+The main view (\autoref{fig:compare}) places any two models side by side on any shape, with a third panel that is
+white where they agree and dark where they disagree, drawing the eye to where their assumptions differ.
+Clicking a spot pins a marker and asks all nine models about that one location. In \autoref{fig:compare} the
+marker sits in a corner far from every training point. The Gaussian process answers 0.50 (``I do not know''),
+both tree ensembles answer about 0 (fully sure of a class they have no evidence for), and TabPFN 3.5 answers 0.43,
+leaning only slightly. TabPFN is humbler than trees but bolder than a GP, as we pre-registered.
+
+\begin{figure}[tb]
+  \centering
+  \includegraphics[width=\columnwidth]{img/fig1_compare}
+  \caption{TabPFN 3.5 (left) and random forest (middle) on the same 10 moons points, and where they disagree
+  (right). Below: all nine models' answers at the circled corner, far from the data.}
+  \label{fig:compare}
+\end{figure}
+
+A \emph{Grow n} button animates the training set from 10 to 200 points, adding points without swapping them. Frames between the four sizes we ran
+blend the two nearest real results, are labelled as such, and always come to rest on a real run.
+
+\subsection{See how each metric is measured}
+We summarise each surface with three metrics: \emph{sharpness} (jump share, the fraction of the class change that
+happens in steep steps; 0 is a smooth fade, 1 an abrupt switch), \emph{axis alignment} (1 for a boxy, tree-like
+boundary, about 0.79 for a curve with no preferred direction), and \emph{far-field confidence} (how sure the model
+stays in a region three times wider than the data). A \emph{Show} switch redraws any surface to reveal what a
+metric counts. In the sharpness lens (\autoref{fig:sharp}), steep cells take the model's colour and gentle ones
+are grey: on the medium spiral TabPFN's change is concentrated in a thin band along the boundary (0.56), while the
+GP changes so gradually that none of it counts as steep (0.00). In the direction lens (\autoref{fig:direction}),
+cells are orange where the prediction changes along an axis and teal where it changes diagonally: TabPFN's ring on
+circles mixes both evenly (0.79), whereas the random forest builds the circle from horizontal and vertical bars
+(0.94). Each panel also shows the metric's mean over ten samples, so the reader can tell whether the picture is
+typical.
+
+\begin{figure}[tb]
+  \centering
+  \includegraphics[width=0.74\columnwidth]{img/fig_sharp}
+  \caption{Sharpness lens, medium spiral, 60 points: TabPFN 3.5 (left) and GP (right).
+  Coloured cells change steeply, grey cells gently.}
+  \label{fig:sharp}
+\end{figure}
+
+\begin{figure}[tb]
+  \centering
+  \includegraphics[width=0.74\columnwidth]{img/fig2_measure}
+  \caption{Direction lens, circles, 60 points: TabPFN 3.5 (left), random forest (right).
+  Orange: axis-aligned change; teal: diagonal.}
+  \label{fig:direction}
+\end{figure}
+
+\subsection{Which classic model does TabPFN act like?}
+To describe a learned bias in terms of designed ones (G3), the site colours every \emph{contested} cell, where the
+seven classic models disagree on the class, by the classic model whose probability is closest to TabPFN's; cells
+where all classic models agree are grey (\autoref{fig:actslike}). A bar chart gives each model's share of the
+contested area. On the loose spiral with 60 points, TabPFN 3.5 sides with the SVM on 42\% of contested cells,
+the neural network on 20\% and the GP on 15\%. We then asked how often TabPFN does something \emph{none} of the
+classic models does, giving an answer more than 0.2 from all seven. At 60 points this covers at most 4.6\% of the
+plane on any shape, and 0.1\% at the median (seed 0; \texttt{results/metrics/acts\_like\_synth.csv}, from
+\texttt{scripts/acts\_like\_synth.py}). TabPFN's learned bias is therefore mostly a patchwork of familiar
+designed biases, chosen place by place, a finding the view itself surfaced.
+
+\begin{figure}[tb]
+  \centering
+  \includegraphics[width=\columnwidth]{img/fig3_actslike}
+  \caption{Which classic model TabPFN 3.5 acts like on the loose spiral (60 points). Each contested cell takes the
+  colour of the closest classic model; grey cells are where all classic models agree. Right: share per model.}
+  \label{fig:actslike}
+\end{figure}
+
+Finally, the Overview page plots all 16 pre-registered tests; each has a \emph{Show me} link that opens the exact
+view behind it (G4).
+
+\section{Real-Data Views}
+\label{sec:realdata}
+The Real data page asks whether the same habits hold on eight OpenML tables (4 to 21 features), sorted beforehand,
+using only the classic models, into tables where trees win and where smooth models win. It compares answers row by
+row on 300 held-out rows over ten training samples, for 100 or 500 training rows, and answers three practical
+questions.
+
+\textbf{Does TabPFN act like the model that does best on this table?} Applying the acts-like comparison to
+contested rows (\autoref{fig:realacts}) shows that with 100 training rows, TabPFN 3.5 is closest to a tree model on
+52\% of contested rows in tree-winning tables but on only 25\% in smooth-winning tables (tables sorted by the
+classic screen at that size). The patchwork carries over and shifts with the table.
+
+\begin{figure}[tb]
+  \centering
+  \includegraphics[width=\columnwidth]{img/fig4_real_actslike}
+  \caption{Share of contested rows on which each classic model is closest to TabPFN 3.5 (100 training rows),
+  tables ordered from tree-winning (top) to smooth-winning (bottom). Right: run\_or\_walk in detail.}
+  \label{fig:realacts}
+\end{figure}
+
+\textbf{Can its confidence be trusted?} A reliability chart (\autoref{fig:calibration}) groups rows by how sure
+each model was and plots how often it was right; the mean gap from the diagonal is the expected calibration error
+(ECE). On run\_or\_walk (phone motion sensors), TabPFN 3.5 has an ECE of 2.4 points, the lowest of all nine
+models, against 7.1 for the random forest and 9.9 for the neural network. Across all 16 table-size cases its
+average rank is 2.25 of 9, and it is the best calibrated in 4.
+
+\begin{figure}[tb]
+  \centering
+  \includegraphics[width=0.85\columnwidth]{img/fig5_real_confidence}
+  \caption{Left: confidence vs.\ accuracy (dashed: perfect calibration). Right: ECE, all nine models
+  (run\_or\_walk).}
+  \label{fig:calibration}
+\end{figure}
+
+\textbf{When TabPFN and another model disagree, who is right?} Counting only rows where TabPFN and one classic
+model predict different classes (\autoref{fig:disagree}), on run\_or\_walk, TabPFN 3.5 was right in 73\% of 120
+disagreements with the random forest, 91\% of 433 with the GP and 95\% of 817 with logistic regression. Over all
+8 tables, both sizes and seven classic models (111 comparisons), TabPFN was right clearly more often in 98
+(95\% interval over seeds above 50\%); 13 were close to even, and in none was the classic model clearly better.
+
+\begin{figure}[tb]
+  \centering
+  \includegraphics[width=\columnwidth]{img/fig6_real_disagree}
+  \caption{Rows where TabPFN 3.5 and a classic model disagree (run\_or\_walk); pink is the share TabPFN got
+  right.}
+  \label{fig:disagree}
+\end{figure}
+
+\section{Discussion}
+\label{sec:discussion}
+\textbf{Insights.} Three habits stand out. TabPFN draws sharp but freely curving boundaries; far from the data it
+is moderately cautious, between trees and a GP; and locally it nearly always behaves like some familiar model,
+shifting the mixture with the data rather than following one fixed rule. For a practitioner, this means its
+confidence is unusually trustworthy and it is usually the better bet when it disagrees with a classic model.
+Its far-field humility, however, is only partial, so it should not be used as an out-of-distribution detector.
+
+\textbf{Limitations.} Each synthetic picture shows one seed, while metrics average ten. The committed results hold
+2,215 of 2,560 planned TabPFN runs, so some rotated and noisy averages rest on fewer seeds. The acts-like view names
+the \emph{nearest} classic model and says nothing about how near it is. Results on 2D shapes may not transfer to
+many features, and the real-data views cover only eight binary tables with 300 test rows per sample, which limits
+how finely calibration can be resolved. We ran no user study, so we describe what the site shows, not how much it
+helps.
+
+\textbf{Prior work.} Watching a boundary form follows TensorFlow Playground~\cite{smilkov2017playground}. Earlier
+TabPFN studies reported accuracy~\cite{hollmann2023tabpfn,hollmann2025nature} or still boundary pictures of older
+versions~\cite{mccarter2025tabpfn}, and decision-boundary maps~\cite{rodrigues2019dbm} treat boundaries as objects.
+The explorer adds inspectable metrics, reference models on identical data, the acts-like decomposition, and
+real-data views.

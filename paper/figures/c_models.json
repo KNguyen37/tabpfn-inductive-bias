@@ -1,0 +1,46 @@
+{
+ "accuracy": {
+  "gbdt": 0.8,
+  "rf": 0.813,
+  "knn": 0.768,
+  "logreg": 0.623,
+  "mlp": 0.832,
+  "svm": 0.764,
+  "gp": 0.829,
+  "tabpfn_v2": 0.847,
+  "tabpfn_v35": 0.842
+ },
+ "jump_share": {
+  "gbdt": 0.984,
+  "rf": 0.685,
+  "knn": 1.0,
+  "logreg": 0.0,
+  "mlp": 0.685,
+  "svm": 0.081,
+  "gp": 0.05,
+  "tabpfn_v2": 0.445,
+  "tabpfn_v35": 0.556
+ },
+ "axis_alignment": {
+  "gbdt": 0.992,
+  "rf": 0.947,
+  "knn": 0.918,
+  "logreg": 0.81,
+  "mlp": 0.797,
+  "svm": 0.785,
+  "gp": 0.787,
+  "tabpfn_v2": 0.795,
+  "tabpfn_v35": 0.794
+ },
+ "far": {
+  "gbdt": 0.961,
+  "rf": 0.77,
+  "knn": 0.744,
+  "logreg": 0.873,
+  "mlp": 0.992,
+  "svm": 0.622,
+  "gp": 0.514,
+  "tabpfn_v2": 0.647,
+  "tabpfn_v35": 0.606
+ }
+}
