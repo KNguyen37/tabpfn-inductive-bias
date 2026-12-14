@@ -185,3 +185,38 @@ for k, v in R["cells"].items():
         lose += s[2] < 0.5
 even = tot - clear - lose
 print("disagreement comparisons", tot, "clear", clear, "even", even, "lose", lose)
+
+# 6. Exploratory: does TabPFN share the mistakes of the winning family? (results/metrics/error_overlap.csv)
+eo = list(csv.DictReader(open(M / "error_overlap.csv")))
+ORDER_T = ["run_or_walk", "kdd_ipums_la_97_small", "covertype", "kc1", "eeg_eye_state", "california"]
+SHORTDS = {"run_or_walk": "run_or_walk", "kdd_ipums_la_97_small": "kdd_ipums", "covertype": "covertype",
+           "kc1": "kc1", "eeg_eye_state": "eeg_eye", "california": "california"}
+ROLEC = {"tree": COL["rf"], "smooth": COL["gp"]}
+fig, axs = plt.subplots(1, 2, figsize=(7.0, 2.1), sharey=True)
+for ax, (key, title) in zip(axs, [("phi", "Error pattern: corr(errors), trees − smooth"),
+                                  ("r", "Residual: corr(p − y), trees − smooth")]):
+    ys, labels = [], []
+    for i, d in enumerate(ORDER_T):
+        for j, (m, n) in enumerate([(m, n) for m in ("tabpfn_v2", "tabpfn_v35") for n in ("100", "500")]):
+            r = next(x for x in eo if x["dataset"] == d and x["model"] == m and x["n"] == n)
+            y = i * 5 + j
+            lo, hi, mid = float(r[f"{key}_ci_low"]), float(r[f"{key}_ci_high"]), float(r[f"{key}_diff"])
+            c = ROLEC[r["role"]]
+            ax.plot([lo, hi], [y, y], color=c, lw=1.4, solid_capstyle="round")
+            ax.plot(mid, y, "o" if n == "100" else "s", color=c, ms=3.4, mfc=c if m == "tabpfn_v35" else "white",
+                    mec=c, mew=0.9)
+        ys.append(i * 5 + 1.5)
+        labels.append(f"{SHORTDS[d]} ({r['role'][0]})")
+    ax.axvline(0, color="#555", lw=0.6)
+    ax.set_title(title)
+    ax.set_xlim(-0.25, 0.45)
+    ax.set_xlabel("> 0: TabPFN errs like the trees; < 0: like the smooth models", fontsize=6.8)
+    ax.tick_params(axis="y", length=0)
+    ax.spines["left"].set_visible(False)
+axs[0].set_yticks(ys)
+axs[0].set_yticklabels(labels)
+axs[0].invert_yaxis()
+fig.text(0.99, 1.0, "open: v2   filled: 3.5   circle: n=100   square: n=500   (t) tree-, (s) smooth-favouring",
+         ha="right", va="bottom", fontsize=6.5, color="#444")
+fig.subplots_adjust(wspace=0.08)
+save(fig, "c_error_overlap")

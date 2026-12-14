@@ -175,6 +175,24 @@ def real():
                                                    "TabPFN right", "even", "classic right"], rows, "\\scriptsize"))
 
 
+def error_overlap():
+    e = pd.read_csv(M / "error_overlap.csv", keep_default_na=False)
+    rows = []
+    for d in REAL:
+        for n in (100, 500):
+            cells = []
+            for m in ("tabpfn_v2", "tabpfn_v35"):
+                x = e[(e.dataset == d) & (e.n == n) & (e.model == m)].iloc[0]
+                f = lambda v: num(float(v), 3, True) if v != "" else "--"
+                g = lambda v: num(float(v)) if v != "" else "--"
+                cells += [f"{f(x.phi_diff)} [{g(x.phi_ci_low)}, {g(x.phi_ci_high)}]",
+                          f"{f(x.r_diff)} [{g(x.r_ci_low)}, {g(x.r_ci_high)}]"]
+            rows.append([tex(d) if n == 100 else "", (e[e.dataset == d].role.iloc[0]) if n == 100 else "", str(n)]
+                        + cells)
+    write("error_overlap", tabular("llrllll", ["Dataset", "Role", "$n$", "v2: $\\phi_T-\\phi_S$", "v2: $r_T-r_S$",
+                                               "3.5: $\\phi_T-\\phi_S$", "3.5: $r_T-r_S$"], rows, "\\scriptsize"))
+
+
 def acts():
     x = pd.read_csv(M / "acts_like_synth.csv")
     x = x[(x.variant == "clean") & (x.n == 60) & (x.model == "tabpfn_v35")].set_index("dataset")
@@ -192,3 +210,4 @@ if __name__ == "__main__":
     tests()
     real()
     acts()
+    error_overlap()

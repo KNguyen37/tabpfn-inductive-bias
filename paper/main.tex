@@ -50,7 +50,8 @@ that are sharp like a tree's but freely curved like a kernel method's; far from 
 trees but surer than a Gaussian process; and, contrary to our prediction, it fits high-frequency targets best of
 all nine models. Version 3.5 is not measurably different from v2. Locally, TabPFN nearly always answers like
 \emph{some} classic model, and which one shifts with the data: on real tables where trees win it sides with trees
-on twice the share of contested rows than where smooth models win. A public D3 explorer lets readers inspect every
+on twice the share of contested rows than where smooth models win, and, in an exploratory check, it makes the
+trees' mistakes on every tree-favouring table. A public D3 explorer lets readers inspect every
 surface, metric and test.
 \end{abstract}
 
@@ -288,8 +289,31 @@ rows in tree-favouring tables but only 23\% in smooth-favouring ones at $n{=}100
 v2 is similar; Appendix~I). The same local decomposition as in Finding~5 shifts with the table. Second, on rows
 where TabPFN and a classic model predict \emph{different} classes, TabPFN was right significantly more often in 98
 of 111 table--size--model comparisons, about even in 13, and never significantly worse (\cref{fig:disagree}).
-TabPFN is therefore not merely copying the winner's errors; it agrees with the winner where the winner is right and
+TabPFN is therefore not merely copying the winner's predictions; it agrees with the winner where the winner is right and
 departs from it where it is not.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{c_error_overlap}
+\caption{Exploratory (not pre-registered). Left: correlation of TabPFN's mistakes with the trees' minus with the
+smooth models' ($\phi_T-\phi_S$), per table, size and version, with 95\% CI over 10 seeds. Right: the same for
+continuous residuals $p-y$. On every tree-favouring case TabPFN errs like the trees; on smooth-favouring tables the
+lean toward smooth models is weaker.}
+\label{fig:errors}
+\end{figure*}
+
+\textbf{Exploratory: shared mistakes.} A third check, added after the frozen analysis and not pre-registered, asks
+whether TabPFN makes the \emph{same mistakes} as the winning family. For each table, size and seed we correlate
+TabPFN's error indicator over the 300 test rows with each classic model's ($\phi$, which removes the effect of
+different error rates), and take the mean over trees minus the mean over smooth models (\cref{fig:errors}). On all
+three tree-favouring tables, at both sizes and in both versions, TabPFN's errors are significantly more correlated
+with the trees' (12 of 12 cases; e.g., kdd\_ipums, $n{=}500$, 3.5: $+0.30$ $[0.25,0.36]$). On smooth-favouring
+tables the signal is weaker: 4 of 12 cases lean significantly toward the smooth models, 7 are neither, and one
+(california, $n{=}500$, 3.5: $+0.07$ $[0.01,0.13]$) leans toward trees. Correlating continuous residuals $p-y$ gives
+17 of 24 matches (9 of 12 tree, 8 of 12 smooth) and none in the wrong direction (Appendix~I). Accuracy alone cannot
+make two models fail on the same rows, so on tree-favouring tables TabPFN shares the trees' \emph{failure set}, not
+only their successes. The weaker smooth side mirrors the screen, where smooth-favouring tables were rare and their
+$\Delta$ small.
 
 \begin{figure}[t]
 \centering
@@ -374,7 +398,7 @@ link that opens the exact view behind it (G4).
 boundaries, like an MLP and unlike trees or kernel methods. (2)~It is \emph{partly humble} off the data:
 more cautious than trees and the MLP, less than a GP; together with~(1), no designed model in our set shows this profile. (3)~It is a \emph{patchwork}: almost everywhere it gives an
 answer some designed model would give, and which model it imitates changes with the data, toward trees where the
-target is axis-aligned and toward smooth models where it is smooth, in 2D and on real tables alike. Habit~3
+target is axis-aligned and toward smooth models where it is smooth, in 2D and on real tables alike, down to sharing the trees' mistakes on tree-favouring tables. Habit~3
 reconciles habits~1 and~2 with the real-data result: TabPFN has no single fixed bias to describe, but a learned rule
 for choosing among familiar ones. The refuted H2 says this choice is flexible enough to beat every fixed bias on
 targets we expected to defeat it. Versions v2 and 3.5 share all three habits.
@@ -396,7 +420,8 @@ general law; only one table met the strict smooth-favouring rule, so it was rela
 TabPFN saw any table), and eeg\_eye\_state is a time series whose random splits favour local models.
 (5)~\emph{Metrics.} Jump share depends on $\tau$, and our metrics measure surfaces, not ``bias'' directly; they were
 validated on known shapes but not against human judgements. (6)~\emph{No user study.} We report what the explorer
-shows, not how much it helps users.
+shows, not how much it helps users. (7)~\emph{Post-hoc check.} The error-overlap analysis was designed after the
+results were read and is exploratory.
 
 \textbf{Future work.} Ablating the prior and the preprocessing (possible with open training code), probing in
 higher dimensions with 2D slices, and testing whether the acts-like decomposition predicts which classic model

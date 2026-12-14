@@ -24,6 +24,9 @@ and test, which favours local models. Its results are provisional.
 \item \textbf{Compute exception.} 111 TabPFN runs (fine checkerboard with label noise) ran on a laptop GPU instead of
 the Colab GPU, with the same code, library version, default checkpoints and ensemble size (8). No frozen test uses
 these cells.
+\item \textbf{Exploratory analysis after the freeze.} The error-overlap check (Section~5, Appendix~I) was designed on
+Dec 14, after all results were read, to address the accuracy confound in H4. It is labelled exploratory and does not
+change any frozen test or verdict.
 \item \textbf{Display smoothing.} Contours in the static gallery figures are drawn on a Gaussian-smoothed copy
 ($\sigma=1.5$ cells) of every model's grid to avoid speckle where $p\approx0.5$; metrics use the raw grids.
 \end{itemize}
@@ -279,6 +282,16 @@ tables (one comparison per size has no disagreements).}
 \input{tables/real_ece}
 \end{table}
 
+\begin{table}[H]
+\centering
+\caption{Exploratory error overlap (\texttt{results/metrics/error\_overlap.csv}, from
+\texttt{scripts/explore\_error\_overlap.py}): trees minus smooth models, for the correlation of error indicators
+($\phi$) and of residuals $p-y$ ($r$), mean [95\% CI] over seeds. $\phi$ is undefined when a model makes no errors
+(banknote at $n{=}500$, and some banknote seeds at $n{=}100$, hence its wide interval).}
+\label{tab:errors}
+\input{tables/error_overlap}
+\end{table}
+
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.85\textwidth]{c_calib}
@@ -306,6 +319,7 @@ Output & Command \\ \midrule
 \texttt{hypotheses.csv}, \texttt{resemblance.csv}, forest and H4 figures & \texttt{python scripts/analyze\_hypotheses.py} \\
 gallery, showdown, surfaces, far-field, growth figures & \texttt{python scripts/figures.py --tabpfn ...} \\
 \texttt{acts\_like\_synth.csv} & \texttt{python scripts/acts\_like\_synth.py} \\
+\texttt{error\_overlap.csv} (exploratory) & \texttt{python scripts/explore\_error\_overlap.py} \\
 vector charts in \texttt{paper/figures} & \texttt{python scripts/paper\_charts.py . paper/figures} \\
 all appendix tables & \texttt{python scripts/paper\_tables.py} \\ \bottomrule
 \end{tabular}

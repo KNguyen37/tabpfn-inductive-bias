@@ -134,3 +134,9 @@ reached, with no overlap. Kiet imports them, keeping `device` on every row so th
 the frozen tests read these cells (all use the clean variant), so `hypotheses.csv` is unchanged. Approved by Kiet
 by merging this PR. Status after import: 2,215 of 2,560 TabPFN synthetic runs; still missing are checker_fine clean
 and rot45 for seeds 1-9 (H2 and H5 rotation drop), checker_fine noise10 for 33 runs, and stripes noise10/noise20/rot45.
+
+## Exploratory analysis after the freeze (Dec 14, 2026)
+Added `scripts/explore_error_overlap.py` → `results/metrics/error_overlap.csv` to address the accuracy confound in
+H4 (accurate models resemble each other). It correlates TabPFN's error indicators and residuals with each classic
+model's and compares trees with smooth models per table, size and seed. Designed after all results were read, so it
+is reported as exploratory in the paper; H4's frozen statistic and every verdict are unchanged. Kiet approved.
