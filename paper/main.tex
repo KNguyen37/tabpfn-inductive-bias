@@ -1,0 +1,425 @@
+% What Has TabPFN's Prior Learned?  DS-GA 3001 final report, Kiet Nguyen and Nhan Doan.
+% Body (Sections 1-8) must stay under 8 pages; references and appendix follow and are not counted.
+% Every number traces to results/metrics/*, interface/explorer/data/* or paper/tables/* (scripts/paper_tables.py).
+% Layout approximates the IEEE VIS two-column format with standard packages; to submit in the official
+% template, move the body into vgtc's template.tex unchanged (see paper/README.md).
+\documentclass[10pt,twocolumn,letterpaper]{article}
+\usepackage[margin=0.75in,columnsep=0.25in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage{graphicx,booktabs,amsmath,xcolor,microtype,float}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[hidelinks]{hyperref}
+\usepackage[nameinlink,capitalise]{cleveref}
+\graphicspath{{figures/}{../results/figures/}{../final_report/img/}}
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{8pt plus 2pt minus 2pt}
+\newcommand{\vtwo}{TabPFN~v2}
+\newcommand{\vtf}{TabPFN~3.5}
+
+\title{\vspace{-1.2em}\textbf{What Has TabPFN's Prior Learned?\\Measuring and Exploring the Inductive Bias of a Tabular Foundation Model}}
+\author{Kiet Nguyen \and Nhan Doan\\[2pt]\small New York University, DS-GA 3001 Visualization for Machine Learning, Fall 2026}
+\date{\vspace{-2em}}
+
+\begin{document}
+\twocolumn[{%
+\maketitle
+\vspace{-1em}
+\begin{center}
+\includegraphics[width=\textwidth]{gallery_spirals_medium_reveal}
+\captionof{figure}{The same 60 points (medium spirals) given to eight models. Each panel paints the model's
+probability of class~1 (blue~$\to$~orange, pale = unsure) with its decision boundary in black.
+Designed biases are visible at a glance: a line (logistic regression), boxes (forest, boosting), a fade to grey
+away from the data (GP). \vtf{} (bottom right) traces both arms with a smooth, confident curve. Nobody designed
+that behaviour; it was learned from synthetic pretraining data. This paper measures it.}
+\label{fig:teaser}
+\end{center}
+\vspace{0.6em}
+}]
+
+\begin{abstract}
+TabPFN classifies a small table in one forward pass, and it outperforms tuned gradient-boosted trees on datasets
+with up to 10,000 rows~\cite{hollmann2025nature}. Its inductive bias, meaning what it assumes where the data say
+nothing, was not designed: it was learned from millions of synthetic training tables, and it is documented nowhere.
+We contribute a method to audit such a learned bias from the outside, and apply it to \vtwo{} and \vtf{}. We fit
+both versions and seven classic models with well-understood designed biases on identical problems: 8 synthetic 2D
+shapes in 4 variants, 4 training sizes and 10 seeds (2,215 TabPFN and 8,960 classic runs), and 8 real OpenML
+tables. We paint every decision surface and score it for sharpness, axis alignment and confidence far from the
+data, and we decide six hypotheses with tests frozen before any TabPFN result was read. TabPFN draws boundaries
+that are sharp like a tree's but freely curved like a kernel method's; far from the data it is less sure than
+trees but surer than a Gaussian process; and, contrary to our prediction, it fits high-frequency targets best of
+all nine models. Version 3.5 is not measurably different from v2. Locally, TabPFN nearly always answers like
+\emph{some} classic model, and which one shifts with the data: on real tables where trees win it sides with trees
+on twice the share of contested rows than where smooth models win. A public D3 explorer lets readers inspect every
+surface, metric and test.
+\end{abstract}
+
+% ---------------------------------------------------------------------------------------------------------------
+\section{Introduction}
+Every classifier must guess where it has no data, and that guess is its \emph{inductive bias}. For classic models
+the bias was chosen by a person and is easy to state: a random forest cuts the space into axis-aligned boxes, a
+Gaussian process (GP) blends smoothly and returns to ``unsure'' away from its data, logistic regression draws one
+line. Practitioners pick a model partly by matching these biases to their problem.
+
+TabPFN~\cite{hollmann2023tabpfn,hollmann2025nature} breaks this pattern. It is a transformer pretrained on
+millions of synthetic datasets drawn from a hand-built generator, the \emph{prior}; given a new table, it predicts
+in-context, with no training, by approximating Bayesian inference under that prior~\cite{muller2022pfn,nagler2023pfn}.
+It beats tuned boosted trees~\cite{chen2016xgboost} on small tables~\cite{hollmann2025nature}, and a new version,
+3.5, changed its scale, encoding and prior~\cite{priorlabs2026tabpfn35}. Yet nobody chose its bias. The authors
+designed the generator, but what the network extracted from it, and how it behaves off the data, can only be
+observed. This matters to two audiences. A \emph{practitioner} deciding whether to trust TabPFN's prediction for an
+unusual row needs to know whether it extrapolates boldly like a tree or cautiously like a GP. A \emph{researcher}
+designing the next prior needs to know which behaviours the current prior produced.
+
+We ask three questions. \textbf{RQ1:} How do TabPFN's boundaries and uncertainty differ, measurably, from classic
+models on identical data? \textbf{RQ2:} Does its bias appear to shift with the data? \textbf{RQ3:} Did 3.5 change
+the bias relative to v2? We answer them with a \emph{visual probe}: give every model the same few points, ask it
+for a probability everywhere on a dense grid, and treat the resulting surface as a picture of its assumptions
+(\cref{fig:teaser}). Our contributions are:
+\begin{enumerate}\itemsep0pt
+\item a \textbf{probe and three surface metrics} (sharpness, axis alignment, far-field confidence) that turn
+pictures of decision surfaces into numbers, validated on surfaces of known shape;
+\item a \textbf{pre-registered comparison} of \vtwo{} and \vtf{} against seven designed biases: six hypotheses
+and 16 tests whose margins were fixed before any TabPFN result was read;
+\item \textbf{findings} that characterise the learned bias (\cref{sec:synth,sec:real}), including one prediction
+the data refuted and evidence that the bias is a data-dependent patchwork of designed ones;
+\item the \textbf{TabPFN Bias Explorer}, a public D3~\cite{bostock2011d3} site that shows every surface, explains
+every metric and links every claim to its evidence (\cref{sec:explorer}).
+\end{enumerate}
+
+% ---------------------------------------------------------------------------------------------------------------
+\section{Background and Related Work}
+\textbf{Prior-data fitted networks.} M\"uller et al.~\cite{muller2022pfn} showed that a transformer trained on
+samples from a prior learns to approximate the posterior predictive in-context; Nagler~\cite{nagler2023pfn} gave
+their statistical foundations. TabPFN~\cite{hollmann2023tabpfn} applied the idea to small tabular classification;
+v2~\cite{hollmann2025nature} scaled it with a structural-causal-model prior, and 3.5~\cite{priorlabs2026tabpfn35}
+is the current release. Related tabular foundation models change the prior or the
+architecture~\cite{qu2025tabicl,qu2026tabiclv2,zhang2025mitra}.
+
+\textbf{Inductive bias of tabular learners.} Grinsztajn et al.~\cite{grinsztajn2022trees} traced the advantage of
+trees over neural networks on tabular data to specific biases: robustness to uninformative features, preference for
+irregular, non-smooth targets, and dependence on the coordinate axes. We reuse that vocabulary to describe a bias
+that was learned. Analyses of TabPFN itself study its strengths and failure modes~\cite{ye2025closer,zhang2025onemodel},
+its internal mechanisms~\cite{bilos2026mechanistic} and its uncertainty~\cite{johnson2026uq}. Closest to us,
+McCarter~\cite{mccarter2025tabpfn} plotted the original TabPFN's decision boundaries on 1D and 2D toy problems.
+
+\textbf{Visualising decision boundaries.} Decision-boundary maps~\cite{rodrigues2019maps} and boundary-based
+analyses of neural networks~\cite{somepalli2022dbviz} treat a classifier's partition of space as an object to study;
+TensorFlow Playground~\cite{smilkov2017playground} showed that watching a boundary form teaches how a model behaves.
+
+\textbf{Gap.} Prior pictures of TabPFN are qualitative, cover an older version, and are not compared against
+designed biases on identical data. We add quantitative surface metrics, a pre-registered decision procedure, two
+current versions, behaviour far from the data, a bridge to real tables, and an interactive tool that exposes all of it.
+
+% ---------------------------------------------------------------------------------------------------------------
+\section{Method}
+\label{sec:method}
+\textbf{Why 2D probes.} On real tables, a model's bias is entangled with the data and cannot be seen. In 2D, the
+whole input space fits on a screen, the true pattern is known, and the same points can be given to every model.
+We therefore use 2D problems as a \emph{microscope} for the bias and test separately, on real tables, whether the
+habits seen there carry over (\cref{sec:real}).
+
+\textbf{Synthetic problems.} Eight datasets span easy to hard and smooth to axis-aligned: moons, circles, XOR, three
+spirals of increasing tightness (2, 3 and 4.5 half-turns), stripes (an axis-aligned periodic target) and a fine
+$6\times6$ checkerboard. Each comes in four variants that share one draw: clean, rotated $45^\circ$, and with 10\% or
+20\% of training labels flipped. Training sets of $n\in\{10,30,60,200\}$ are \emph{nested}, so the 30 points contain
+the 10, and every prefix is class-balanced; a disjoint set of 200 points measures accuracy. Each configuration uses
+10 seeds.
+
+\textbf{Models.} Seven scikit-learn~\cite{pedregosa2011sklearn} models cover the main families of designed bias at
+near-default settings: logistic regression (linear), $k$-NN with $k{=}5$ (local), random forest with 300 trees and
+histogram gradient boosting (axis-aligned trees), an RBF SVM with Platt probabilities, a $64{\times}64$ MLP and a GP
+with an RBF kernel (smooth). \vtwo{} and \vtf{} run through \texttt{tabpfn} 9.2.0 at each version's default
+ensemble, on a GPU.
+
+\textbf{Probe.} Each fitted model predicts $p(\mathbf{x})=P(y{=}1\mid\mathbf{x})$ on a $200\times200$ grid
+covering the standardised data plus a margin, and on a $120\times120$ far-field grid three times as wide.
+
+\textbf{Metrics.} With $\nabla p$ the finite-difference gradient per grid cell:
+\begin{itemize}\itemsep0pt
+\item \emph{Jump share} (sharpness) is the fraction of total change $\sum\lVert\nabla p\rVert_2$ carried by steep
+cells, those changing by more than $\tau=0.05$ per cell. A smooth ramp scores 0, an abrupt switch 1.
+\item \emph{Axis alignment} is $\sum\lVert\nabla p\rVert_2/\sum\lVert\nabla p\rVert_1$ over changing cells: 1 when
+all change runs along an axis, $1/\sqrt2$ on the diagonal, and $\pi/4\approx0.785$ for a curve with no preferred
+direction.
+\item \emph{Far-field confidence} is the mean of $\max(p,1-p)$ on far-field points outside the convex hull of the
+training points: 0.5 means ``unsure'' far away, 1 means fully confident.
+\end{itemize}
+We verified each metric on surfaces of known shape (ramps, steps, rotated steps) before use; the threshold $\tau$
+was chosen on classic surfaces only (Appendix~C).
+
+\textbf{Pre-registration.} We froze six hypotheses (\cref{tab:hyp}), their tests, and a margin of practical
+importance per metric before reading any TabPFN result, using classic results only to set margins well above seed
+noise and below family gaps: 0.10 for jump share, 0.03 for axis alignment, 0.05 for far-field confidence and 0.02
+for accuracy. Each test takes the per-seed paired difference between TabPFN and a reference, averaged over the named
+cells, and reports the mean and 95\% $t$-interval over 10 seeds. A hypothesis is \emph{supported} (or
+\emph{refuted}) when the interval clears the margin in (or against) the predicted direction, \emph{null} when it
+lies inside $\pm$margin, and \emph{inconclusive} otherwise. Decisions made after seeing results are logged and
+disclosed (Appendix~A).
+
+\begin{table}[t]
+\centering\small
+\caption{Hypotheses, frozen before TabPFN results were read, and their outcomes (\cref{fig:tests}).}
+\label{tab:hyp}
+\begin{tabular}{@{}lp{0.62\columnwidth}l@{}}
+\toprule
+& Hypothesis & Outcome \\ \midrule
+H1 & Sharper than GP and SVM, but not axis-aligned like trees & supported \\
+H2 & Under-fits high-frequency targets (tight spirals, fine checkerboard) & refuted$^*$ \\
+H3 & Humbler than trees far from data, less so than a GP & supported \\
+H4 & Resembles smooth models on smooth-favouring tables, trees on tree-favouring tables & mostly matched \\
+H5 & 3.5 is sharper and more rotation-sensitive than v2 & inconcl./null \\
+H6 & 3.5 captures periodic stripes that v2 misses & null \\ \bottomrule
+\end{tabular}\\[2pt]
+\raggedright\footnotesize $^*$Provisional: the checkerboard has only seed 0 for TabPFN (Appendix~E).
+\end{table}
+
+\textbf{Real tables.} To test whether 2D habits carry over (RQ2, H4), we screened 33 OpenML~\cite{vanschoren2013openml}
+binary tables with the classic models only, before TabPFN saw any of them. For each table and $n\in\{100,500\}$
+training rows we computed $\Delta$, the accuracy of trees (RF, GBDT) minus smooth models (SVM, MLP, GP) on 300
+held-out rows over 10 seeds. Tables whose $\Delta$ interval excludes zero were labelled \emph{tree-favouring} or
+\emph{smooth-favouring}. We study three of each, chosen by fixed rules (real measured data, at most 50 features,
+not saturated, distinct domains, largest $|\Delta|$): run\_or\_walk, kdd\_ipums, covertype (trees) and kc1,
+california, eeg\_eye\_state (smooth), plus electricity and banknote as alternates. All nine models are then fit
+on every table and size. For H4, $D_x$ is the mean $|p_\text{TabPFN}-p_x|$ over test rows, averaged within family
+$x$; the statistic $D_T-D_S$ is negative when TabPFN predicts more like trees.
+
+\textbf{Compute.} Classic runs used a laptop; TabPFN ran on a Colab T4 GPU (2,104 runs) and, by a logged exception,
+on a laptop GPU (111 noisy-checkerboard runs). 2,215 of the 2,560 planned TabPFN synthetic runs completed; the
+missing 345 are listed in Appendix~E, and all frozen tests except H2's checkerboard cells and part of H5's rotation
+test have full data.
+
+% ---------------------------------------------------------------------------------------------------------------
+\section{Results on Synthetic Problems}
+\label{sec:synth}
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{c_models}
+\caption{Mean metric per model over clean synthetic cells where both TabPFN versions ran (10 seeds; far-field at
+$n\le30$). TabPFN is the most accurate, sits between the smooth models and the sharp ones on jump share, is as
+direction-free as the smooth models on axis alignment (0.79, against 0.95--0.99 for trees), and lies between the
+GP and the trees far from the data.}
+\label{fig:models}
+\end{figure*}
+
+\textbf{Finding 1: sharp, but curved (H1 supported).} \Cref{fig:models} places TabPFN among the designed biases.
+Its boundaries are far sharper than those of the smooth models: jump share is 0.44 (v2) and 0.56 (3.5) against
+0.05 for the GP and 0.08 for the SVM, so the frozen differences exceed the 0.10 margin by a wide margin
+(v2$-$GP $+0.40$, 95\% CI $[0.37,0.43]$; 3.5$-$GP $+0.51$ $[0.48,0.53]$). Yet the change does not follow the axes:
+axis alignment is 0.79 for both versions, the value of a direction-free curve and of the GP, SVM and MLP, against
+0.95 for the random forest and 0.99 for boosting ($-0.17$ against trees, $[-0.18,-0.17]$, margin 0.03). TabPFN thus
+combines the decisiveness of trees with the geometry of kernel methods. Among the classic models only the MLP
+shares this combination (0.69, 0.80), and it differs sharply far from the data (below). \Cref{fig:teaser} shows what this looks
+like: a crisp boundary that bends with the spiral.
+
+\textbf{Finding 2: partly humble far from the data (H3 supported).} With 10 or 30 training points, far-field
+confidence is 0.65 (v2) and 0.61 (3.5), between the GP (0.51), which returns to ``unsure'', and the trees (RF 0.77,
+GBDT 0.96) and MLP (0.99), which extrapolate their last decision indefinitely. All four frozen comparisons clear
+the 0.05 margin (3.5$-$trees $-0.25$ $[-0.26,-0.25]$; 3.5$-$GP $+0.09$ $[0.09,0.10]$; Appendix~D). The answer to the
+practitioner's question is therefore nuanced: TabPFN's confidence does fall off away from the data, but not to the
+GP's level, so a confident TabPFN prediction on an out-of-distribution row is weaker evidence than it looks.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{showdown_spirals_tight_n200}
+\caption{H2, refuted. Tight spirals, 200 training points, seed 0 surfaces; titles give test accuracy averaged over
+10 seeds. We predicted that a prior of mostly simple functions would smooth over high-frequency targets. Instead
+both TabPFN versions trace both arms (0.997) while trees build staircases and the GP blurs.}
+\label{fig:showdown}
+\end{figure*}
+
+\textbf{Finding 3: our wrong prediction (H2 refuted).} We expected TabPFN to under-fit targets with high spatial
+frequency, since its prior favours simple functions. The data say the opposite (\cref{fig:showdown}): on tight
+spirals with 200 points both versions reach 0.997 accuracy, against 0.940 for the best classic model (MLP), 0.911
+for the forest, 0.896 for boosting and 0.857 for the GP. The frozen test, TabPFN minus the best classic model on
+tight spirals and the fine checkerboard, is $+0.14$ $[0.10,0.17]$ for v2 and $+0.13$ $[0.07,0.18]$ for 3.5, far
+outside the 0.02 margin in the wrong direction for H2. The checkerboard has TabPFN runs for seed 0 only, so the
+verdict is provisional, but the spiral evidence alone is decisive. The pre-registration matters here: it commits us
+to reporting that our hypothesis failed.
+
+\textbf{Finding 4: same bias in 3.5 and v2 (RQ3).} Version 3.5 is somewhat sharper ($+0.11$ jump share,
+$[0.08,0.15]$), but the interval straddles the 0.10 margin, so H5's sharpness part is \emph{inconclusive}; axis
+alignment ($-0.001$) and the accuracy drop under $45^\circ$ rotation ($+0.000$) are \emph{null}, as is H6, accuracy
+on stripes ($-0.003$, $[-0.008,0.003]$). Despite a new prior and architecture, the two versions share one measurable
+bias. \Cref{fig:tests} summarises all 16 frozen tests.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.86\textwidth]{c_tests}
+\caption{All 16 frozen tests: paired difference over 10 seeds, mean and 95\% CI; grey bands show $\pm$margin. Ten
+are supported, two refuted (H2), three null and one inconclusive (H5 sharpness). H4 is judged per table
+(\cref{fig:resemblance}).}
+\label{fig:tests}
+\end{figure*}
+
+\textbf{Finding 5: a patchwork of designed biases.} Which classic model does TabPFN behave like, locally? On each
+grid cell where the seven classic models disagree on the class (a \emph{contested} cell), we find the classic
+model whose probability is closest to TabPFN's. At $n{=}60$, TabPFN~3.5 is more than 0.2 away from \emph{every}
+classic model on at most 4.6\% of the plane on any shape (median 0.1\%; seed 0, Appendix~F). Its surface is thus
+almost entirely composed of answers some designed model would also give, but which model wins changes with the
+shape: on the loose spiral it sides with the SVM on 42\% of contested cells, with the MLP on 20\% and the GP on
+15\%; on the axis-aligned stripes it sides with gradient boosting on 65\%; on the checkerboard with the GP on 70\%.
+This explains how a model with direction-free boundaries on average (Finding~1) can still act like a tree where the
+target is axis-aligned, and it previews the real-data result.
+
+% ---------------------------------------------------------------------------------------------------------------
+\section{Results on Real Tables}
+\label{sec:real}
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{resemblance}
+\caption{H4. Each point is a real table and training size: $x$ is how much trees beat smooth models in the classic
+screen, $y$ is $D_T-D_S$ (below 0: TabPFN's predictions are closer to the trees'), with 95\% CI over 10 seeds.
+Tree-favouring tables (orange) fall below zero and smooth-favouring ones (blue) above.}
+\label{fig:resemblance}
+\end{figure*}
+
+\textbf{TabPFN leans toward the winning family (H4).} On the six studied tables at two sizes, TabPFN's predictions
+were significantly closer to the family that wins on that table in 10 of 12 cases for v2 and 8 of 12 for 3.5
+(\cref{fig:resemblance}); every other case was ``neither'' (interval including zero), and none was closer to the
+losing family. The clearest case is run\_or\_walk, where trees win by 10 points at $n{=}100$ and TabPFN is most
+tree-like ($D_T-D_S=-0.12$, $[-0.13,-0.11]$).
+
+\textbf{Controlling for accuracy.} This statistic has a known weakness that we flagged before the study: accurate
+models agree with each other, so a model that is simply accurate will look like whichever family is accurate.
+Two analyses restricted to rows where accuracy cannot explain the result address it. First, on \emph{contested}
+rows, where the classic models themselves disagree on the class, TabPFN~3.5 is closest to a tree model on 52\% of
+rows in tree-favouring tables but only 23\% in smooth-favouring ones at $n{=}100$ (54\% vs.\ 31\% at $n{=}500$;
+v2 is similar; Appendix~I). The same local decomposition as in Finding~5 shifts with the table. Second, on rows
+where TabPFN and a classic model predict \emph{different} classes, TabPFN was right significantly more often in 98
+of 111 table--size--model comparisons, about even in 13, and never significantly worse (\cref{fig:disagree}).
+TabPFN is therefore not merely copying the winner's errors; it agrees with the winner where the winner is right and
+departs from it where it is not.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{c_disagree}
+\caption{On rows where \vtf{} and a classic model predict different classes, the share TabPFN got right
+($n{=}100$, 10 seeds pooled). It is above 50\% in 51 of 56 cells; four of the five exceptions are on kc1.}
+\label{fig:disagree}
+\end{figure}
+
+\textbf{Accuracy and calibration.} TabPFN~3.5 has the best mean accuracy rank of all nine models over the 16
+table--size cases (1.41, then v2 2.44 and the random forest 4.41) and is best or tied in 13; the exceptions are
+small (kc1 at $n{=}100$, logistic regression 0.850 vs.\ 0.840; kdd\_ipums at $n{=}100$, forest 0.868 vs.\ 0.868).
+Its probabilities are also the best calibrated on average: mean expected calibration error~\cite{guo2017calibration}
+rank 2.25 of 9 (v2 2.56, SVM 3.75); on run\_or\_walk at $n{=}100$ its error is 2.4 points against 7.1 for the
+forest and 9.9 for the MLP (Appendix~I).
+
+% ---------------------------------------------------------------------------------------------------------------
+\section{The TabPFN Bias Explorer}
+\label{sec:explorer}
+Benchmarks tell us \emph{whether} TabPFN wins, not \emph{how} it behaves where the data run out. The explorer is a
+public, static D3 site (overview, synthetic and real-data pages) that lets a reader see the measurements, inspect how
+they are made and check our claims. Its goals are to (G1) show TabPFN's whole surface next to designed reference
+models fit on the same points, (G2) make every metric visible, (G3) describe the learned bias in terms of designed
+ones, (G4) link every claim to its evidence and (G5) carry the questions to real tables. TabPFN cannot run in a
+browser and the 3.5 licence does not permit offering it as a service, so all predictions are precomputed: the site
+ships every model's surface for seed 0 (576 grids, downsampled to $100\times100$) and the 10-seed metric means for
+all 11,175 runs; metrics shown for a surface are recomputed in the browser with the same formulas as the analysis.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig1_compare}
+\caption{Compare view: \vtf{} (left) and random forest (middle) on the same 10 moons points, and where they
+disagree (right). Below: all nine models' answers at the circled corner, far from the data.}
+\label{fig:compare}
+\end{figure}
+
+\textbf{Compare two models and probe a point.} The main view (\cref{fig:compare}) places any two models side by
+side on any shape, with a third panel that is white where they agree and dark where they disagree, drawing the eye
+to where their assumptions differ. Clicking a spot pins a marker and asks all nine models about that location. In
+\cref{fig:compare} the marker sits in a corner far from every training point: the GP answers 0.50 (``I do not
+know''), both tree ensembles answer about 0 (fully sure of a class they have no evidence for), and \vtf{} answers
+0.43, leaning only slightly, which is H3 in a single click. A \emph{Grow~$n$} control animates the nested training
+set from 10 to 200 points; frames between the four computed sizes blend the two nearest real results, are labelled
+as such, and always come to rest on a real run.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.84\columnwidth]{fig_sharp}\\[3pt]
+\includegraphics[width=0.84\columnwidth]{fig2_measure}
+\caption{Metric lenses. Top, sharpness on the medium spiral ($n{=}60$): steep cells take the model's colour,
+gentle ones are grey (\vtf{} left, GP right). Bottom, direction on circles: orange cells change along an axis,
+teal diagonally (\vtf{} left, random forest right).}
+\label{fig:lenses}
+\end{figure}
+
+\textbf{See how each metric is measured.} A \emph{Show} switch redraws any surface to reveal what a metric counts
+(\cref{fig:lenses}). In the sharpness lens, TabPFN's change on the medium spiral is concentrated in a thin band along
+the boundary (jump share 0.56), while the GP changes so gradually that none of it counts as steep (0.00). In the
+direction lens, TabPFN's ring on circles mixes axis-aligned and diagonal change evenly (0.79), whereas the random
+forest builds the circle from horizontal and vertical bars (0.94). Each panel also shows the metric's mean over ten
+seeds, so a reader can tell whether the picture is typical.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig3_actslike}
+\caption{Which classic model \vtf{} acts like on the loose spiral ($n{=}60$). Each contested cell takes the colour
+of the closest classic model; grey cells are where all classic models agree. Right: share per model.}
+\label{fig:actslike}
+\end{figure}
+
+\textbf{Which classic model does TabPFN act like?} To describe a learned bias in terms of designed ones (G3), the
+acts-like view colours each contested cell by the classic model closest to TabPFN, with a bar chart of shares
+(\cref{fig:actslike}). This view produced Finding~5, which was not among our hypotheses; the real-data page applies
+the same decomposition to contested rows (\cref{sec:real}), and adds a reliability chart and a ``who is right when
+they disagree'' matrix per table. Finally, the overview page plots all 16 frozen tests, each with a \emph{Show me}
+link that opens the exact view behind it (G4).
+
+% ---------------------------------------------------------------------------------------------------------------
+\section{Discussion}
+\label{sec:discussion}
+\textbf{Insights.} Three habits characterise TabPFN's learned bias. (1)~It draws \emph{sharp but freely curving}
+boundaries, like an MLP and unlike trees or kernel methods. (2)~It is \emph{partly humble} off the data:
+more cautious than trees and the MLP, less than a GP; together with~(1), no designed model in our set shows this profile. (3)~It is a \emph{patchwork}: almost everywhere it gives an
+answer some designed model would give, and which model it imitates changes with the data, toward trees where the
+target is axis-aligned and toward smooth models where it is smooth, in 2D and on real tables alike. Habit~3
+reconciles habits~1 and~2 with the real-data result: TabPFN has no single fixed bias to describe, but a learned rule
+for choosing among familiar ones. The refuted H2 says this choice is flexible enough to beat every fixed bias on
+targets we expected to defeat it. Versions v2 and 3.5 share all three habits.
+
+\textbf{Implications.} For \emph{practitioners}: TabPFN's probabilities were the best calibrated of the nine models
+on in-distribution rows, and when it disagreed with a classic model it was usually right, so it is a sensible
+default for small tables. Its far-field humility is only partial, however, so it should not be used as an
+out-of-distribution detector; a GP or an explicit density check remains safer. For \emph{prior designers}: the
+habits above are now measurable, so a change to the prior can be checked for its effect on bias, not only on
+accuracy. The null difference between v2 and 3.5 suggests the bias is robust to the changes made between them.
+
+\textbf{Limitations.} (1)~\emph{2D vs.\ many dimensions.} The probe shows 2D behaviour; we bridge to real tables
+with prediction-level comparisons, not surfaces, and do not show that each 2D metric transfers. (2)~\emph{Black-box
+view.} We observe the whole pipeline, so we cannot attribute a habit to the prior, the architecture, the ensemble or
+TabPFN's internal preprocessing; the ensemble-size ablation that would separate the last two was cut for time.
+(3)~\emph{Incomplete sweep.} 2,215 of 2,560 TabPFN runs completed; the fine checkerboard (H2) and some rotated and
+noisy cells have seed 0 only. (4)~\emph{Real data are few.} Eight binary tables at two sizes are a case study, not a
+general law; only one table met the strict smooth-favouring rule, so it was relaxed after the classic screen (before
+TabPFN saw any table), and eeg\_eye\_state is a time series whose random splits favour local models.
+(5)~\emph{Metrics.} Jump share depends on $\tau$, and our metrics measure surfaces, not ``bias'' directly; they were
+validated on known shapes but not against human judgements. (6)~\emph{No user study.} We report what the explorer
+shows, not how much it helps users.
+
+\textbf{Future work.} Ablating the prior and the preprocessing (possible with open training code), probing in
+higher dimensions with 2D slices, and testing whether the acts-like decomposition predicts which classic model
+would win on a new table.
+
+\section{Conclusion}
+TabPFN's inductive bias was learned, not designed, and can therefore only be measured. Our probe, metrics, frozen
+tests and explorer measure it: sharp but curved, partly humble far from data, and adaptive, a patchwork of designed
+biases chosen place by place, unchanged from v2 to 3.5. The explorer and all code and results are public at
+\url{https://github.com/KNguyen37/tabpfn-inductive-bias}.
+
+\textbf{Use of AI tools.} We used Claude Code (Anthropic) to help write analysis and interface code and to draft
+text. All experiments were run by the authors, every number is produced by committed scripts from committed result
+files, and the authors checked all claims.
+
+{\small
+\bibliographystyle{abbrv}
+\bibliography{refs}
+}
+
+\clearpage
+\onecolumn
+\appendix
+\input{appendix}
+
+\end{document}

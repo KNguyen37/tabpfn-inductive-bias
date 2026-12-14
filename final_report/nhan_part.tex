@@ -17,9 +17,10 @@ bias (logistic regression, $k$-nearest neighbours, random forest, gradient boost
 a small neural network and a Gaussian process). On the synthetic side there are eight 2D shapes (moons, circles,
 XOR, three spirals of increasing tightness, stripes and a fine checkerboard), each also rotated by 45\textdegree,
 trained with 10, 30, 60 and 200 points and ten random samples each. TabPFN cannot run in a browser and the licence
-of version 3.5 does not allow it to be offered as a service, so all predictions were computed in advance:
-2,215 TabPFN runs and 8,960 classic runs, each stored as a $100\times100$ grid of class-1 probabilities.
-Metrics and comparisons are computed live in the browser with the same formulas as our analysis.
+of version 3.5 does not allow it to be offered as a service, so all predictions were computed in advance.
+The site ships every model's surface for seed 0 (576 grids, downsampled from $200\times200$ to $100\times100$) and the
+10-seed metric means for all 2,215 TabPFN and 8,960 classic runs.
+Metrics shown for a surface are recomputed in the browser with the same formulas as our analysis.
 
 \subsection{Compare two models and probe a point}
 The main view (\autoref{fig:compare}) places any two models side by side on any shape, with a third panel that is
@@ -76,7 +77,8 @@ where all classic models agree are grey (\autoref{fig:actslike}). A bar chart gi
 contested area. On the loose spiral with 60 points, TabPFN 3.5 sides with the SVM on 42\% of contested cells,
 the neural network on 20\% and the GP on 15\%. We then asked how often TabPFN does something \emph{none} of the
 classic models does, giving an answer more than 0.2 from all seven. At 60 points this covers at most 4.6\% of the
-plane on any shape, and 0.1\% at the median. TabPFN's learned bias is therefore mostly a patchwork of familiar
+plane on any shape, and 0.1\% at the median (seed 0; \texttt{results/metrics/acts\_like\_synth.csv}, from
+\texttt{scripts/acts\_like\_synth.py}). TabPFN's learned bias is therefore mostly a patchwork of familiar
 designed biases, chosen place by place, a finding the view itself surfaced.
 
 \begin{figure}[tb]
@@ -99,7 +101,8 @@ questions.
 
 \textbf{Does TabPFN act like the model that does best on this table?} Applying the acts-like comparison to
 contested rows (\autoref{fig:realacts}) shows that with 100 training rows, TabPFN 3.5 is closest to a tree model on
-52\% of contested rows in tree-winning tables but on only 25\% in smooth-winning tables. The patchwork carries over and shifts with the table.
+52\% of contested rows in tree-winning tables but on only 25\% in smooth-winning tables (tables sorted by the
+classic screen at that size). The patchwork carries over and shifts with the table.
 
 \begin{figure}[tb]
   \centering
