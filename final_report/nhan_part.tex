@@ -8,12 +8,9 @@
 Benchmarks tell us \emph{whether} TabPFN wins, not \emph{how} it behaves where the data run out.
 Its inductive bias was learned in pretraining rather than designed, so it must be measured from the outside.
 The TabPFN Bias Explorer, a public D3 website, lets a reader see those measurements, inspect how they are made,
-and check our claims. Its five goals are:
-(G1) show TabPFN's whole decision surface next to designed reference models trained on the same points;
-(G2) make every metric visible rather than a black-box number;
-(G3) describe the learned bias in terms of designed biases people already understand;
-(G4) link every claim to the view that supports it; and
-(G5) carry the same questions to real tables that cannot be drawn.
+and check our claims. Its goals are to (G1) show TabPFN's whole surface next to designed reference models fit on the same points,
+(G2) make every metric visible, (G3) describe the learned bias in terms of designed ones, (G4) link every claim to
+its evidence, and (G5) carry the questions to real tables.
 
 The site compares nine models: TabPFN v2 and 3.5, and seven classic models covering the main families of designed
 bias (logistic regression, $k$-nearest neighbours, random forest, gradient boosting, a support vector machine,
@@ -22,8 +19,7 @@ XOR, three spirals of increasing tightness, stripes and a fine checkerboard), ea
 trained with 10, 30, 60 and 200 points and ten random samples each. TabPFN cannot run in a browser and the licence
 of version 3.5 does not allow it to be offered as a service, so all predictions were computed in advance:
 2,215 TabPFN runs and 8,960 classic runs, each stored as a $100\times100$ grid of class-1 probabilities.
-Everything else, from drawing surfaces to computing metrics and comparisons, happens live in the browser,
-using the same formulas as our analysis.
+Metrics and comparisons are computed live in the browser with the same formulas as our analysis.
 
 \subsection{Compare two models and probe a point}
 The main view (\autoref{fig:compare}) places any two models side by side on any shape, with a third panel that is
@@ -41,8 +37,7 @@ leaning only slightly. TabPFN is humbler than trees but bolder than a GP, as we 
   \label{fig:compare}
 \end{figure}
 
-A \emph{Grow n} button animates the training set from 10 to 200 points, adding points without swapping them,
-so the reader watches each model revise its surface as evidence accumulates. Frames between the four sizes we ran
+A \emph{Grow n} button animates the training set from 10 to 200 points, adding points without swapping them. Frames between the four sizes we ran
 blend the two nearest real results, are labelled as such, and always come to rest on a real run.
 
 \subsection{See how each metric is measured}
@@ -104,8 +99,7 @@ questions.
 
 \textbf{Does TabPFN act like the model that does best on this table?} Applying the acts-like comparison to
 contested rows (\autoref{fig:realacts}) shows that with 100 training rows, TabPFN 3.5 is closest to a tree model on
-52\% of contested rows in tree-winning tables but on only 25\% in smooth-winning tables. The patchwork carries over
-to real data and shifts with the kind of table.
+52\% of contested rows in tree-winning tables but on only 25\% in smooth-winning tables. The patchwork carries over and shifts with the table.
 
 \begin{figure}[tb]
   \centering
@@ -143,11 +137,23 @@ disagreements with the random forest, 91\% of 433 with the GP and 95\% of 817 wi
   \label{fig:disagree}
 \end{figure}
 
-\section{Relation to Prior Tools}
-\label{sec:prior}
-Watching a boundary form follows TensorFlow Playground~\cite{smilkov2017playground}, with data size in place of
-training time. Earlier work on TabPFN reported benchmark accuracy~\cite{hollmann2023tabpfn,hollmann2025nature} or
-showed still boundary pictures of older versions on toy problems~\cite{mccarter2025tabpfn}, and decision-boundary
-maps~\cite{rodrigues2019dbm} study boundaries as objects in their own right. The explorer adds inspectable
-metrics, seven reference models on identical data, an acts-like decomposition, real-data views, and
-claim-to-evidence links.
+\section{Discussion}
+\label{sec:discussion}
+\textbf{Insights.} Three habits stand out. TabPFN draws sharp but freely curving boundaries; far from the data it
+is moderately cautious, between trees and a GP; and locally it nearly always behaves like some familiar model,
+shifting the mixture with the data rather than following one fixed rule. For a practitioner, this means its
+confidence is unusually trustworthy and it is usually the better bet when it disagrees with a classic model.
+Its far-field humility, however, is only partial, so it should not be used as an out-of-distribution detector.
+
+\textbf{Limitations.} Each synthetic picture shows one seed, while metrics average ten. The committed results hold
+2,215 of 2,560 planned TabPFN runs, so some rotated and noisy averages rest on fewer seeds. The acts-like view names
+the \emph{nearest} classic model and says nothing about how near it is. Results on 2D shapes may not transfer to
+many features, and the real-data views cover only eight binary tables with 300 test rows per sample, which limits
+how finely calibration can be resolved. We ran no user study, so we describe what the site shows, not how much it
+helps.
+
+\textbf{Prior work.} Watching a boundary form follows TensorFlow Playground~\cite{smilkov2017playground}. Earlier
+TabPFN studies reported accuracy~\cite{hollmann2023tabpfn,hollmann2025nature} or still boundary pictures of older
+versions~\cite{mccarter2025tabpfn}, and decision-boundary maps~\cite{rodrigues2019dbm} treat boundaries as objects.
+The explorer adds inspectable metrics, reference models on identical data, the acts-like decomposition, and
+real-data views.
